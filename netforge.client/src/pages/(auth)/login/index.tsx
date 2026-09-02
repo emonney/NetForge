@@ -10,7 +10,7 @@ import { Loader2, FlaskConical } from 'lucide-react';
 import { authApi } from '@/lib/api/auth';
 import { applyApiErrorToForm, type FormBannerState } from '@/lib/api/form-errors';
 import { isApiError } from '@/lib/problem';
-import { useSetCurrentUser } from '@/hooks/use-auth';
+import { useStartSession } from '@/hooks/use-auth';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { usePublicConfig } from '@/hooks/use-public-config';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const returnUrl = safeReturn(params.get('returnUrl'));
-  const setCurrentUser = useSetCurrentUser();
+  const startSession = useStartSession();
 
   const schema = useMemo(
     () =>
@@ -56,7 +56,7 @@ export default function LoginPage() {
     mutationFn: authApi.login,
     onSuccess: (result) => {
       if (result.user) {
-        setCurrentUser(result.user);
+        startSession(result.user);
         navigate(returnUrl, { replace: true });
       }
     },

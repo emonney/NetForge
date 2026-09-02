@@ -59,6 +59,11 @@ focus, Escape/Enter). Build these into the components; if you can't cover all si
   Angular: don't reach for `resource`/`httpResource` either — no shared cache, no invalidation.
 - ❌ Inlining a cache key — use the slice's `*Keys` factory, so a detail key can't drift from the one
   its page reads (a mismatch fails silently).
+- ❌ Letting anything outlive the session. The query cache sits outside the component tree, so sign-in and
+  sign-out both route through one choke point that wipes it (`useStartSession()` / `AuthService`'s
+  `startSession()`) — otherwise the next person to sign in on that tab reads the previous user's data
+  until a hard reload. Likewise, an app-wide singleton (Angular `providedIn: 'root'`) must read a
+  permission through a `computed`, never a field set at construction.
 - ❌ Driving a skeleton from `isFetching` — that's for a progress bar over content already on screen.
   Skeletons come from `isLoading`, wrapped in `useDelayedFlag()` / `delayedFlag()`.
 - ❌ `localStorage` for auth tokens — cookies handle it.
