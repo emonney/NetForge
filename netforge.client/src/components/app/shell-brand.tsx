@@ -1,5 +1,6 @@
 import { Brand } from '@/components/brand';
 
+
 /**
  * The brand lockup in the app shell. White-label: in multi-tenant mode it shows the active tenant's name +
  * logo — the accent already re-tints via the appearance applier. That includes the platform ("default")
@@ -11,5 +12,3 @@ export function ShellBrand({ className, markOnly }: { className?: string; markOn
   let logoUrl: string | null | undefined;
   return <Brand className={className} markOnly={markOnly} name={name} logoUrl={logoUrl} />;
 }
-
-//#endif

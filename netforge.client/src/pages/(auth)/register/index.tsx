@@ -20,6 +20,7 @@ import { meta } from './meta';
 
 type Values = { displayName?: string; email: string; password: string; confirmPassword: string };
 
+
 export default function RegisterPage() {
   const { t } = useTranslation();
   useDocumentTitle(meta.title);
@@ -178,5 +179,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-
-//#endif
