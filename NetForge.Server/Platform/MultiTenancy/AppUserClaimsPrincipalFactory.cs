@@ -10,13 +10,15 @@ namespace NetForge.Server.Platform.MultiTenancy;
 /// Projects the signed-in principal with <em>tenant-scoped</em> authorization. Unlike Identity's default
 /// factory (which unions the claims of a user's global roles), this adds the role + permission claims of
 /// the roles the user holds in their <see cref="AppUser.TenantId">active tenant</see>, plus a
-/// <see cref="TenantClaims.ClaimType">tenant</see> claim. It re-runs on every security-stamp refresh and
-/// on <c>RefreshSignInAsync</c> (the tenant switcher), so switching tenants re-projects permissions from
-/// the durable <c>TenantUserRole</c> rows — nothing tenant-specific is cached in the cookie beyond the id.
+/// <see cref="TenantClaims.ClaimType">tenant</see> claim — narrowed outside the host's tenant, so Admin held
+/// in a customer's tenant administers that tenant only (see <see cref="PermissionResolver"/>). It re-runs on
+/// every security-stamp refresh and on <c>RefreshSignInAsync</c> (the tenant switcher), so switching tenants
+/// re-projects permissions from the durable <c>TenantUserRole</c> rows — nothing tenant-specific is cached in
+/// the cookie beyond the id.
 /// </summary>
 public sealed class AppUserClaimsPrincipalFactory(
     UserManager<AppUser> userManager,
-    RoleManager<IdentityRole> roleManager,
+    PermissionResolver permissionResolver,
     ITenantRoleService tenantRoles,
     IOptions<TenancyOptions> tenancy,
     IOptions<IdentityOptions> options)
@@ -34,21 +36,11 @@ public sealed class AppUserClaimsPrincipalFactory(
         var tenantId = _tenancy.Mode == TenancyMode.MultiTenant ? user.TenantId : TenancyOptions.DefaultTenant;
         identity.AddClaim(new Claim(TenantClaims.ClaimType, tenantId));
 
-        var roleClaimType = Options.ClaimsIdentity.RoleClaimType;
-        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var roleNames = await tenantRoles.RoleNamesAsync(user.Id, tenantId);
+        foreach (var roleName in roleNames)
+            identity.AddClaim(new Claim(Options.ClaimsIdentity.RoleClaimType, roleName));
 
-        foreach (var roleName in await tenantRoles.RoleNamesAsync(user.Id, tenantId))
-        {
-            identity.AddClaim(new Claim(roleClaimType, roleName));
-
-            var role = await roleManager.FindByNameAsync(roleName);
-            if (role is null) continue;
-            foreach (var claim in await roleManager.GetClaimsAsync(role))
-                if (claim.Type == PermissionClaims.ClaimType)
-                    permissions.Add(claim.Value);
-        }
-
-        foreach (var permission in permissions)
+        foreach (var permission in await permissionResolver.ForRolesAsync(roleNames, tenantId))
             identity.AddClaim(new Claim(PermissionClaims.ClaimType, permission));
 
         return identity;

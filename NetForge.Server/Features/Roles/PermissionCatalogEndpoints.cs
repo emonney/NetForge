@@ -21,6 +21,6 @@ public sealed class PermissionCatalogEndpoints : IFeatureEndpoints
         Results.Ok(catalog.Groups.Select(g => new
         {
             name = g.Name,
-            permissions = g.Permissions.Select(p => new { name = p.Name, description = p.Description }),
+            permissions = g.Permissions.Select(p => new { name = p.Name, description = p.Description, hostOnly = p.HostOnly }),
         }));
 }

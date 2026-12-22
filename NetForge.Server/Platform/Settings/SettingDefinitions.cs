@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace NetForge.Server.Platform.Settings;
 
 public enum SettingScope
@@ -30,9 +32,12 @@ public sealed record SettingDefinition(
 /// </summary>
 public static class SettingDefinitions
 {
-    private static readonly Dictionary<string, SettingDefinition> Registry = new(StringComparer.OrdinalIgnoreCase);
+    // Concurrent because it is a process-wide static that every host writes at boot: two test fixtures
+    // starting together (two WebApplicationFactory hosts) corrupted a plain Dictionary and failed the run
+    // in fixture setup. Registration is idempotent, so concurrent writers are otherwise harmless.
+    private static readonly ConcurrentDictionary<string, SettingDefinition> Registry = new(StringComparer.OrdinalIgnoreCase);
 
-    public static IReadOnlyCollection<SettingDefinition> All => Registry.Values;
+    public static IReadOnlyCollection<SettingDefinition> All => [.. Registry.Values];
 
     public static void Register(
         string key, Type type, SettingScope[] scopes, object? defaultValue,

@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Known-good with `dotnet test` on SDK 10.0.300: xunit.v3 3.2.x + Microsoft.NET.Test.Sdk 17.14.x, which run
+         under VSTest. xunit.v3 4.x / Test.Sdk 18.x move the project onto Microsoft.Testing.Platform, and a
+         downstream project found `dotnet test` on that SDK could no longer drive it (the test executables
+         still ran directly). Bump these together, deliberately, and confirm `dotnet test` still runs the suite. -->
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />

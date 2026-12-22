@@ -30,6 +30,24 @@ public sealed class Tenant
     public string? LogoUrl { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    // --- Joining by signing up on this tenant's own address (see TenantSelfJoin). Both rules off is the
+    //     default: invitation only. An invitation picks its own role and is unaffected by either rule. ---
+
+    /// <summary>Email domains whose owners may join, normalised and comma-separated ("ucc.edu.gh,staff.ucc.edu.gh");
+    /// null = the rule is off. Matched exactly against the part after "@" of a <em>confirmed</em> address.</summary>
+    public string? SelfJoinDomains { get; set; }
+
+    /// <summary>Role a domain joiner gets; null = the app's <c>Account.DefaultRole</c>.</summary>
+    public string? SelfJoinDomainsRoleId { get; set; }
+
+    /// <summary>Whether anyone may join — for a community or public workspace. Pair it with a narrow role.</summary>
+    public bool SelfJoinOpen { get; set; }
+
+    /// <summary>Role an open joiner gets; null = the app's <c>Account.DefaultRole</c>.</summary>
+    public string? SelfJoinOpenRoleId { get; set; }
+
+    public bool AcceptsSelfJoin => Status == TenantStatus.Active && (SelfJoinOpen || !string.IsNullOrEmpty(SelfJoinDomains));
 }
 
 internal sealed class TenantConfig : IEntityTypeConfiguration<Tenant>
@@ -43,6 +61,10 @@ internal sealed class TenantConfig : IEntityTypeConfiguration<Tenant>
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
         builder.Property(x => x.PrimaryColor).HasMaxLength(32);
         builder.Property(x => x.LogoUrl).HasMaxLength(2048);
+        builder.Property(x => x.SelfJoinDomains).HasMaxLength(512);
+        builder.Property(x => x.SelfJoinDomainsRoleId).HasMaxLength(450);
+        builder.Property(x => x.SelfJoinOpenRoleId).HasMaxLength(450);
+        builder.Ignore(x => x.AcceptsSelfJoin);
 
         // The platform default tenant always exists — every user/row references it, and single-tenant
         // mode only ever uses it. Seeded via the model so it's present after migration in prod too,

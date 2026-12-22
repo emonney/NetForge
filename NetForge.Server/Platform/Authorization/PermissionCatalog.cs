@@ -4,10 +4,11 @@ using System.Reflection;
 
 namespace NetForge.Server.Platform.Authorization;
 
-/// <summary>A single declarable permission: its dotted name, the feature group it belongs to, and a
-/// human description for the admin catalog. The description comes from a <c>[Description]</c> on the
-/// constant, falling back to a humanised action name.</summary>
-public sealed record PermissionDescriptor(string Name, string Group, string Description);
+/// <summary>A single declarable permission: its dotted name, the feature group it belongs to, a human
+/// description for the admin catalog, and whether it is a <see cref="HostPermissionAttribute">host
+/// permission</see>. The description comes from a <c>[Description]</c> on the constant, falling back to a
+/// humanised action name.</summary>
+public sealed record PermissionDescriptor(string Name, string Group, string Description, bool HostOnly = false);
 
 /// <summary>Permissions for one feature, ready for the grouped admin UI.</summary>
 public sealed record PermissionGroup(string Name, IReadOnlyList<PermissionDescriptor> Permissions);
@@ -53,6 +54,17 @@ public sealed class PermissionCatalog
         return Groups.Any(g => string.Equals(g.Name, group, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// What <paramref name="granted"/> amounts to in a tenant other than the host's: the declared permissions it
+    /// covers that aren't <see cref="HostPermissionAttribute">host permissions</see>, each named exactly. A
+    /// wildcard never survives, since the narrowing would be lost on the first one.
+    /// </summary>
+    public IReadOnlyList<string> InTenant(IEnumerable<string> granted)
+    {
+        var grants = granted as IReadOnlyCollection<string> ?? granted.ToArray();
+        return All.Where(p => !p.HostOnly && PermissionClaims.Satisfies(grants, p.Name)).Select(p => p.Name).ToArray();
+    }
+
     private static IEnumerable<PermissionDescriptor> Discover(Assembly assembly) =>
         from type in assembly.GetTypes()
         where type is { IsClass: true, IsAbstract: true, IsSealed: true } // static class
@@ -61,7 +73,8 @@ public sealed class PermissionCatalog
         from field in type.GetFields(BindingFlags.Public | BindingFlags.Static)
         where field is { IsLiteral: true, IsInitOnly: false } && field.FieldType == typeof(string)
         let name = (string)field.GetRawConstantValue()!
-        select new PermissionDescriptor(name, GroupOf(name), DescriptionOf(field, name));
+        let hostOnly = type.IsDefined(typeof(HostPermissionAttribute)) || field.IsDefined(typeof(HostPermissionAttribute))
+        select new PermissionDescriptor(name, GroupOf(name), DescriptionOf(field, name), hostOnly);
 
     private static string GroupOf(string name)
     {

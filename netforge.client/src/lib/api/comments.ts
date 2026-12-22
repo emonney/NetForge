@@ -27,5 +27,9 @@ export const commentsApi = {
   create: (entityType: string, entityId: string, body: string, url: string) =>
     api.post<Comment>(`/comments/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`, { body, url }),
   remove: (id: number) => api.del<void>(`/comments/${id}`),
-  mentionable: (q: string) => api.get<MentionableUser[]>(`/comments/mentionable?q=${encodeURIComponent(q)}`),
+  // Scoped to the record being discussed: the server only offers people to someone who can read it.
+  mentionable: (entityType: string, entityId: string, q: string) =>
+    api.get<MentionableUser[]>(
+      `/comments/mentionable?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}&q=${encodeURIComponent(q)}`,
+    ),
 };

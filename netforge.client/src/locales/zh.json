@@ -315,6 +315,22 @@
     "invitationSendError": "无法发送邀请",
     "invitationRevoked": "邀请已撤销",
     "invitationRevokeError": "无法撤销邀请",
+    "joining": {
+      "title": "谁可以加入",
+      "intro": "用户可以在此租户自己的地址注册来加入它。无论这里如何选择，邀请始终有效。",
+      "inviteOnly": "仅限邀请",
+      "domains": "邮箱属于以下域名的用户",
+      "domainsPlaceholder": "example.com, staff.example.com",
+      "domainsHint": "确认邮箱地址后即可加入。",
+      "role": "加入后的角色",
+      "defaultRole": "应用默认角色",
+      "open": "任何人都可以加入",
+      "openHint": "适用于社区或公共空间。请给他们分配权限较少的角色。",
+      "save": "保存规则",
+      "saved": "加入规则已保存",
+      "saveError": "无法保存加入规则",
+      "rolesLoadError": "无法加载角色"
+    },
     "invStatus": {
       "pending": "待处理",
       "accepted": "已接受",

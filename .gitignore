@@ -29,6 +29,9 @@ x86/
 bld/
 [Bb]in/
 [Oo]bj/
+# On Linux the .esproj's JavaScript SDK writes $(IntermediateOutputPath)\package.g.props into a directory
+# literally named "obj\Debug" — which [Oo]bj/ doesn't match, and which Windows can't check out.
+**/[Oo]bj\\*/
 [Oo]ut/
 [Ll]og/
 [Ll]ogs/

@@ -1,15 +1,20 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using NetForge.Server.Platform.MultiTenancy;
 
 namespace NetForge.Server.Platform.Authorization;
 
 /// <summary>
-/// Resolves the union of permission claims granted by a set of roles. The signed-in principal already
-/// carries these claims, but login/2FA responses build the SPA identity before that principal is
-/// reissued, so the DTO mapping resolves them straight from the roles instead.
+/// The one place a user's roles in a tenant become permissions: the union of those roles' permission claims,
+/// narrowed by <see cref="PermissionCatalog.InTenant"/> outside the host's tenant. The claims factory projects
+/// the principal through it, and so does the sign-in response, which builds the SPA identity before that
+/// principal is reissued — two copies of the rule would let the UI and the API disagree about what a tenant's
+/// admin can do.
 /// </summary>
-public sealed class PermissionResolver(RoleManager<IdentityRole> roles)
+public sealed class PermissionResolver(
+    RoleManager<IdentityRole> roles, PermissionCatalog catalog, IOptions<TenancyOptions> tenancy)
 {
-    public async Task<string[]> ForRolesAsync(IEnumerable<string> roleNames)
+    public async Task<string[]> ForRolesAsync(IEnumerable<string> roleNames, string tenantId)
     {
         var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var roleName in roleNames)
@@ -22,6 +27,6 @@ public sealed class PermissionResolver(RoleManager<IdentityRole> roles)
                     permissions.Add(claim.Value);
         }
 
-        return permissions.ToArray();
+        return tenancy.Value.IsHostTenant(tenantId) ? permissions.ToArray() : catalog.InTenant(permissions).ToArray();
     }
 }

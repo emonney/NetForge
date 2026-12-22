@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using NetForge.Server.Platform.Auditing;
 using NetForge.Server.Platform.Caching;
 using NetForge.Server.Platform.Email;
@@ -27,9 +28,11 @@ public static class DependencyInjection
         // App-wide branding/origin (product name, client URL for email links).
         services.Configure<AppOptions>(configuration.GetSection(AppOptions.SectionName));
 
-        // Errors — RFC 7807 ProblemDetails for every failure.
+        // Errors — RFC 7807 ProblemDetails for every failure. That includes a request minimal APIs can't
+        // bind: by default it answers 400 with an empty body, so make it throw into the handler instead.
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();
+        services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
         // API versioning — wired with a default v1.0 but unused: every slice stays unversioned until it
         // opts a route group in. Nothing forces a version today; the infrastructure is just ready.
@@ -51,7 +54,8 @@ public static class DependencyInjection
 
         // Multi-tenancy — always-on infrastructure; single-tenant by default (invisible).
         services.AddHttpContextAccessor();
-        services.Configure<TenancyOptions>(configuration.GetSection("Tenancy"));
+        services.AddOptions<TenancyOptions>().Bind(configuration.GetSection("Tenancy")).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<TenancyOptions>, TenancyOptionsValidator>();
         services.AddScoped<ITenantContext, TenantContext>();
         services.AddScoped<ITenantRoleService, TenantRoleService>();
         services.AddScoped<TenantInterceptor>();

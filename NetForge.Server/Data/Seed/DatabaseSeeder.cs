@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NetForge.Server.Data.Migrations;
 
 namespace NetForge.Server.Data.Seed;
 
@@ -13,9 +14,21 @@ public static class DatabaseSeeder
     public static async Task SeedAsync(IServiceProvider services, IConfiguration config, IHostEnvironment env)
     {
         var db = services.GetRequiredService<AppDbContext>();
-        // SQLite ships migrations (full history); the server providers create the schema from the model.
-        if (db.Database.IsSqlite()) db.Database.Migrate();
-        else db.Database.EnsureCreated();
+
+        // The project ships migrations for one provider (its --database). On that provider, migrate: EF refuses
+        // to if the model has moved on without a migration, so a forgotten `dotnet ef migrations add` stops the
+        // boot. On any other (a dev-split's SQLite dev database, or a provider switched by config) there is
+        // nothing to migrate with, so build the schema from the model: that works on first run but can never
+        // add a column, hence the warning.
+        if (db.Database.ProviderName == ShippedMigrations.ProviderName)
+            db.Database.Migrate();
+        else if (db.Database.EnsureCreated())
+        {
+            services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseSeeder)).LogWarning(
+                "Created the schema from the model: this project ships no migrations for {Provider}. That schema " +
+                "can't evolve — when the model changes, delete this database, or add migrations for this provider.",
+                db.Database.ProviderName);
+        }
 
         // Seeding is a machine write, not a user action: without this the trail opens with hundreds of
         // identical rows stamped in the same second, which buries the real history and turns every

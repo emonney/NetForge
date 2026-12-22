@@ -114,7 +114,7 @@ public sealed class UserEndpoints : IFeatureEndpoints
         }
         else
         {
-            await AuthEndpoints.AssignDefaultRoleAsync(user, settings, roles, tenantRoles, tenant, ct);
+            await AuthEndpoints.AssignDefaultRoleAsync(user, tenant.TenantId, settings, roles, tenantRoles, ct);
         }
 
         // Invite: email a "set your password" link (the reset-password flow). Skipped when a temp password was set.

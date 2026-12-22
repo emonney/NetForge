@@ -14,7 +14,8 @@ namespace NetForge.Tests.Integration.Fixtures;
 /// machinery (that path is covered separately by the auth-flow test). A request carries its identity in
 /// headers: no <see cref="UserIdHeader"/> ⇒ anonymous (401 on protected routes); a comma-separated
 /// <see cref="PermissionsHeader"/> ⇒ those <c>permission</c> claims, which the real
-/// <see cref="PermissionAuthorizationHandler"/> then evaluates.
+/// <see cref="PermissionAuthorizationHandler"/> then evaluates. <see cref="TenantHeader"/> puts the principal in a
+/// tenant other than the default one — which only means anything on a multi-tenant host.
 /// </summary>
 public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
@@ -22,17 +23,19 @@ public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions>
     public const string SchemeName = "Test";
     public const string UserIdHeader = "X-Test-UserId";
     public const string PermissionsHeader = "X-Test-Permissions";
+    public const string TenantHeader = "X-Test-Tenant";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue(UserIdHeader, out var userId) || string.IsNullOrEmpty(userId))
             return Task.FromResult(AuthenticateResult.NoResult()); // unauthenticated request
 
+        var tenant = Request.Headers.TryGetValue(TenantHeader, out var named) ? named.ToString() : TenancyOptions.DefaultTenant;
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, userId!),
             new(ClaimTypes.Name, userId!),
-            new(TenantClaims.ClaimType, TenancyOptions.DefaultTenant),
+            new(TenantClaims.ClaimType, tenant),
         };
 
         if (Request.Headers.TryGetValue(PermissionsHeader, out var permissions))

@@ -315,6 +315,22 @@
     "invitationSendError": "Einladung konnte nicht gesendet werden",
     "invitationRevoked": "Einladung widerrufen",
     "invitationRevokeError": "Einladung konnte nicht widerrufen werden",
+    "joining": {
+      "title": "Wer beitreten kann",
+      "intro": "Personen können diesem Mandanten beitreten, indem sie sich unter seiner eigenen Adresse registrieren. Einladungen funktionieren immer, egal was Sie hier wählen.",
+      "inviteOnly": "Nur auf Einladung",
+      "domains": "Personen mit einer E-Mail-Adresse bei",
+      "domainsPlaceholder": "example.com, staff.example.com",
+      "domainsHint": "Sie treten bei, sobald sie ihre E-Mail-Adresse bestätigt haben.",
+      "role": "Tritt bei als",
+      "defaultRole": "Standardrolle der App",
+      "open": "Jeder kann beitreten",
+      "openHint": "Für eine Community oder einen öffentlichen Bereich. Geben Sie ihnen eine Rolle mit wenigen Berechtigungen.",
+      "save": "Regeln speichern",
+      "saved": "Beitrittsregeln gespeichert",
+      "saveError": "Die Beitrittsregeln konnten nicht gespeichert werden",
+      "rolesLoadError": "Rollen konnten nicht geladen werden"
+    },
     "invStatus": {
       "pending": "Ausstehend",
       "accepted": "Angenommen",

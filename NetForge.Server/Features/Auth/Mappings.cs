@@ -22,11 +22,12 @@ internal static class AuthMappings
             permissions);
 
     // Projects the SPA identity: the user's roles in their active tenant plus the effective permission set
-    // (union across those roles, wildcards included) so the UI gates on the same grants the API enforces.
+    // (union across those roles, narrowed outside the host's tenant) so the UI gates on the same grants the
+    // API enforces.
     public static async Task<AuthUserDto> ToAuthDtoAsync(
         this AppUser user, ITenantRoleService tenantRoles, PermissionResolver permissions)
     {
         var roles = (await tenantRoles.RoleNamesAsync(user.Id, user.TenantId)).ToArray();
-        return user.ToAuthDto(roles, await permissions.ForRolesAsync(roles));
+        return user.ToAuthDto(roles, await permissions.ForRolesAsync(roles, user.TenantId));
     }
 }

@@ -1,4 +1,8 @@
 using System.Reflection;
+using NetForge.Server.Features.Appearance;
+using NetForge.Server.Features.Health;
+using NetForge.Server.Features.Roles;
+using NetForge.Server.Features.Settings;
 using NetForge.Server.Features.Users;
 using NetForge.Server.Platform.Authorization;
 using Shouldly;
@@ -8,8 +12,8 @@ namespace NetForge.Tests.Unit.Platform;
 /// <summary>
 /// The catalog is reflected once at startup from every <c>*Permissions</c> class's <c>public const
 /// string</c> fields. These tests pin the discovery (a real slice permission shows up, with its
-/// <c>[Description]</c> and derived group) and the wildcard-aware <see cref="PermissionCatalog.IsAssignable"/>
-/// that role assignment validates against.
+/// <c>[Description]</c> and derived group), the wildcard-aware <see cref="PermissionCatalog.IsAssignable"/>
+/// that role assignment validates against, and what a grant amounts to in a tenant other than the host's.
 /// </summary>
 public class PermissionCatalogTests
 {
@@ -47,4 +51,35 @@ public class PermissionCatalogTests
     [InlineData("totally.made.up")]  // undeclared permission
     public void IsAssignable_rejects_unknown_permissions(string permission) =>
         Catalog.IsAssignable(permission).ShouldBeFalse();
+
+    [Fact]
+    public void Platform_wide_permissions_are_host_permissions_and_tenant_data_ones_are_not()
+    {
+        HostOnly(UserPermissions.Read).ShouldBeTrue();      // accounts are the platform's
+        HostOnly(RolePermissions.Update).ShouldBeTrue();    // role definitions are shared by every tenant
+        HostOnly(SettingPermissions.Update).ShouldBeTrue(); // app-scoped settings
+        HostOnly(HealthPermissions.Read).ShouldBeTrue();
+        HostOnly(AppearancePermissions.Manage).ShouldBeFalse(); // saved per tenant
+    }
+
+    [Fact]
+    public void In_a_tenant_the_superadmin_wildcard_grants_every_tenant_level_permission_by_name_and_nothing_else()
+    {
+        var granted = Catalog.InTenant([PermissionClaims.All]);
+
+        granted.ShouldBe(Catalog.All.Where(p => !p.HostOnly).Select(p => p.Name), ignoreOrder: true);
+        granted.ShouldContain(AppearancePermissions.Manage);
+        granted.ShouldNotContain(PermissionClaims.All);
+        granted.ShouldNotContain(UserPermissions.Read);
+        granted.ShouldNotContain(RolePermissions.Update);
+    }
+
+    [Fact]
+    public void In_a_tenant_a_host_permission_is_dropped_however_it_was_granted()
+    {
+        Catalog.InTenant(["users.*", RolePermissions.Read]).ShouldBeEmpty();
+        Catalog.InTenant([AppearancePermissions.Manage, SettingPermissions.Update]).ShouldBe([AppearancePermissions.Manage]);
+    }
+
+    private static bool HostOnly(string permission) => Catalog.All.Single(p => p.Name == permission).HostOnly;
 }

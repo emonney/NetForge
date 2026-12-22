@@ -315,6 +315,22 @@
     "invitationSendError": "Impossible d'envoyer l'invitation",
     "invitationRevoked": "Invitation révoquée",
     "invitationRevokeError": "Impossible de révoquer l'invitation",
+    "joining": {
+      "title": "Qui peut rejoindre",
+      "intro": "Les personnes peuvent rejoindre ce locataire en s'inscrivant à sa propre adresse. Les invitations fonctionnent toujours, quel que soit votre choix ici.",
+      "inviteOnly": "Sur invitation uniquement",
+      "domains": "Personnes ayant une adresse e-mail sur",
+      "domainsPlaceholder": "example.com, staff.example.com",
+      "domainsHint": "Elles rejoignent une fois leur adresse e-mail confirmée.",
+      "role": "Rejoint en tant que",
+      "defaultRole": "Rôle par défaut de l'application",
+      "open": "Tout le monde peut rejoindre",
+      "openHint": "Pour une communauté ou un espace public. Attribuez-leur un rôle avec peu de permissions.",
+      "save": "Enregistrer les règles",
+      "saved": "Règles d'adhésion enregistrées",
+      "saveError": "Impossible d'enregistrer les règles d'adhésion",
+      "rolesLoadError": "Impossible de charger les rôles"
+    },
     "invStatus": {
       "pending": "En attente",
       "accepted": "Acceptée",

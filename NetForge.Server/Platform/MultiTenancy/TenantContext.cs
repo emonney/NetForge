@@ -28,3 +28,13 @@ public sealed class TenantContext(IOptions<TenancyOptions> options, IHttpContext
             ? tenantId
             : TenancyOptions.DefaultTenant;
 }
+
+public static class TenantContextExtensions
+{
+    /// <summary>
+    /// True when the request runs in the host's tenant — see <see cref="TenancyOptions.IsHostTenant"/>. A
+    /// host-level route can reach any tenant from there; from anywhere else, only the caller's own.
+    /// </summary>
+    public static bool IsHost(this ITenantContext tenant) =>
+        !tenant.IsMultiTenant || string.Equals(tenant.TenantId, TenancyOptions.DefaultTenant, StringComparison.OrdinalIgnoreCase);
+}

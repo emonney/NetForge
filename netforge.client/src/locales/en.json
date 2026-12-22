@@ -315,6 +315,22 @@
     "invitationSendError": "Could not send the invitation",
     "invitationRevoked": "Invitation revoked",
     "invitationRevokeError": "Could not revoke the invitation",
+    "joining": {
+      "title": "Who can join",
+      "intro": "People can join this tenant by signing up at its own address. Invitations always work, whatever you choose here.",
+      "inviteOnly": "Invitation only",
+      "domains": "People with an email at",
+      "domainsPlaceholder": "example.com, staff.example.com",
+      "domainsHint": "They join once they've confirmed their email address.",
+      "role": "Joins as",
+      "defaultRole": "App default role",
+      "open": "Anyone can join",
+      "openHint": "For a community or public workspace. Give them a role with few permissions.",
+      "save": "Save rules",
+      "saved": "Joining rules saved",
+      "saveError": "Could not save the joining rules",
+      "rolesLoadError": "Could not load roles"
+    },
     "invStatus": {
       "pending": "Pending",
       "accepted": "Accepted",

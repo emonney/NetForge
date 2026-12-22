@@ -1,6 +1,6 @@
 # Project guide
 
-The agent/contributor guide for this app — short by design; read it before making changes. This project was scaffolded from [NetForge](https://netforge.ebenmonney.com).
+The agent/contributor guide for this app — short by design; read it before making changes. This project was scaffolded from the template documented at <https://docs.netforge.ebenmonney.com/>.
 
 ## What this is
 
@@ -18,13 +18,16 @@ React SPA, with auth, role-based permissions, an admin console, settings, and th
    subclass and the global handler maps it.
 4. **Lists = `PagedRequest` / `PagedResult<T>`** with operator-suffix query syntax
    (`?price=gte:10&status=in:a,b&sort=name:asc`); on the FE use `useDataGrid()` + `<DataGrid>`.
-5. **Cross-cutting concerns = `IEndpointFilter` pipeline** (validation, audit, transaction, performance) —
-   applied per slice, not re-implemented per handler.
+5. **Cross-cutting concerns = `IEndpointFilter` pipeline** (validation, transaction, performance) —
+   applied per slice, not re-implemented per handler. Auditing is not a filter: the EF audit interceptor
+   records every write automatically (`IAuditExempt` opts an entity out).
 
 ## Add a feature
 
 1. **BE:** copy `Server/Features/_Template` → `Features/{Domain}`, rename `Template` → `{Domain}`, then
-   `dotnet ef migrations add Add{Domain}`. It auto-registers.
+   `dotnet ef migrations add Add{Domain}`. It auto-registers, and the next boot applies the migration. A
+   model change with no migration **fails the boot** on purpose. (A dev-split project — SQLite only in
+   Development — generates against its server provider: append `-- --Database:Provider sqlserver` or `postgres`.)
 2. **FE:** copy `client/src/pages/_template` → `pages/{domain}`, edit `meta.ts`, add a typed API module under
    `client/src/lib/api/{domain}.ts`.
 3. **Permissions:** add constants in `{Domain}/Permissions.cs`, gate endpoints with `.RequirePermission(...)`,
@@ -41,7 +44,17 @@ data-grid, auth, and audit instead of building parallel versions. Turn on capabi
 
 - **C#:** `PascalCase` types/members, `_camelCase` private fields, records for DTOs, manual mapping (no AutoMapper).
 - **TS:** `camelCase` vars/functions, `PascalCase` components; file names `kebab-case` except `PascalCase.tsx` components.
-- **Permissions:** `feature.action` (lowercase, dot-separated; wildcards `feature.*`).
+- **Permissions:** `feature.action` (lowercase, dot-separated; wildcards `feature.*`). One that acts on the
+  whole app rather than one tenant's data (accounts, role definitions, app settings) gets `[HostPermission]`:
+  with multi-tenancy on it applies only in the default tenant, so a customer tenant's Admin can't reach it.
+- **Enums on the wire:** strings, never integers — `[JsonConverter(typeof(JsonStringEnumConverter<TEnum>))]`
+  on the enum declaration, then use the enum type in DTOs and requests.
+- **Tests on the real engine:** the suite uses a temp SQLite file; `TEST_DATABASE=sqlserver` (LocalDB) or
+  `TEST_DATABASE=postgres` + `TEST_DATABASE_SERVER=<connection string>` runs it on the database you deploy.
+  Do that after changing queries or the model — SQLite hides collation, date and LINQ differences.
+- **Anonymous endpoints** still run under a tenant (the request's, else the default) and the tenant filter
+  scopes every query to it — so a public endpoint that reads tenant-scoped data must take its tenant
+  explicitly (route or host). `AnonymousEndpointsTests` fails until a new public endpoint is reviewed.
 - **Theming:** use logical CSS properties (`ms-`/`me-`/`ps-`/`pe-`) not `ml-`/`mr-` so RTL works.
 - **Comments** explain *why*, not *what*.
 
@@ -76,4 +89,4 @@ Deeper reference, all in this repo:
 - **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** — feature-by-feature guide, plus how to run and configure.
 - **[docs/RECIPES.md](docs/RECIPES.md)** — copy-pasteable how-tos (add a feature, list, setting, job, …).
 - **[docs/CONVENTIONS.md](docs/CONVENTIONS.md)** — the one-screen conventions cheat-sheet.
-- **[docs.netforge.ebenmonney.com](https://docs.netforge.ebenmonney.com)** — the full online documentation.
+- **[The online documentation](https://docs.netforge.ebenmonney.com/)** — the template's full docs, every feature marked Community or Pro.

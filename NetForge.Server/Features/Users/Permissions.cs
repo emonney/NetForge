@@ -1,7 +1,10 @@
 using System.ComponentModel;
+using NetForge.Server.Platform.Authorization;
 
 namespace NetForge.Server.Features.Users;
 
+// Accounts are the platform's, not one tenant's: a tenant manages its members from its own page.
+[HostPermission]
 public static class UserPermissions
 {
     [Description("View users")]

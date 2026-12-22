@@ -315,6 +315,22 @@
     "invitationSendError": "No se pudo enviar la invitación",
     "invitationRevoked": "Invitación revocada",
     "invitationRevokeError": "No se pudo revocar la invitación",
+    "joining": {
+      "title": "Quién puede unirse",
+      "intro": "Las personas pueden unirse a este inquilino registrándose en su propia dirección. Las invitaciones siempre funcionan, elijas lo que elijas aquí.",
+      "inviteOnly": "Solo por invitación",
+      "domains": "Personas con un correo en",
+      "domainsPlaceholder": "example.com, staff.example.com",
+      "domainsHint": "Se unen después de confirmar su dirección de correo.",
+      "role": "Se une como",
+      "defaultRole": "Rol predeterminado de la aplicación",
+      "open": "Cualquiera puede unirse",
+      "openHint": "Para una comunidad o un espacio público. Asígnales un rol con pocos permisos.",
+      "save": "Guardar reglas",
+      "saved": "Reglas de acceso guardadas",
+      "saveError": "No se pudieron guardar las reglas de acceso",
+      "rolesLoadError": "No se pudieron cargar los roles"
+    },
     "invStatus": {
       "pending": "Pendiente",
       "accepted": "Aceptada",

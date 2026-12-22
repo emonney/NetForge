@@ -7,8 +7,9 @@ using NetForge.Server.Platform.Filters;
 namespace NetForge.Server.Features._Template;
 
 // Canonical slice shape. This copy is inert (underscore-prefixed → never registered).
-// When you copy + rename, keep the per-action RequirePermission gates; add the AuditFilter
-// once auditing is wired into the pipeline.
+// When you copy + rename, keep the per-action RequirePermission gates. There is no audit filter to
+// add: the EF audit interceptor already records every change to this slice's entities — mark an
+// entity IAuditExempt to opt it out (machine-written or high-volume rows).
 public sealed class TemplateEndpoints : IFeatureEndpoints
 {
     public void Map(IEndpointRouteBuilder app)

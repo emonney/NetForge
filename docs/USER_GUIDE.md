@@ -2,7 +2,7 @@
 
 A practical, feature-by-feature guide to what NetForge gives you and how to run it. For copy-pasteable how-tos see [RECIPES.md](RECIPES.md); for the one-screen reference see [CONVENTIONS.md](CONVENTIONS.md); for AI-agent guidance see [../CLAUDE.md](../CLAUDE.md).
 
-**Edition note:** this guide covers the full NetForge platform. Depending on the edition and options this project was scaffolded with, some features below may not be present — the full online docs — which mark each feature Community or Pro — are at <https://docs.netforge.ebenmonney.com>.
+**Edition note:** this guide covers every feature the template offers. Depending on the edition and options this project was scaffolded with, some below may not be present. The full online docs, which mark each feature Community or Pro, are at <https://docs.netforge.ebenmonney.com/>.
 
 ---
 
@@ -98,7 +98,9 @@ user-secrets in production, **never committed**.
 | `Email:Smtp:Username` / `:Password` | (empty) | SMTP credentials (keep the password in env vars / user-secrets). |
 | `Email:Smtp:UseStartTls` | `true` | STARTTLS on a submission port (587). `false` = implicit TLS (465). |
 | `Tenancy:Mode` | `SingleTenant` | `MultiTenant` activates per-tenant resolution + the tenancy UI. |
-| `ConnectionStrings:Hangfire` | SQLite `App_Data/hangfire.db` | Background-job store. |
+| `Tenancy:Resolution` | `UserClaim` | How a request names its tenant: `UserClaim`, `Host`, `Subdomain`, `Path`, or `Header` ([§8.11](#811-multi-tenancy-optional)). Validated at startup. |
+| `Tenancy:HostMap` | (empty) | Hostname → tenant id, for `Host` (and tried first by `Subdomain`). |
+| `ConnectionStrings:Hangfire` | follows the database | Background-job store. On Postgres / SQL Server, Hangfire shares the app database in its own schema (one backup, safe across app-pool recycles and multiple workers); on SQLite it uses `App_Data/hangfire.db`. Set this to put it elsewhere. |
 | `Serilog:*` | Information | Logging levels (standard Serilog config). |
 | `AllowedHosts` | `*` | Host filtering. |
 
@@ -110,41 +112,42 @@ switch: set `Database:Provider` + a matching `ConnectionStrings:Default`.
 
 | Provider | Best for | Notes |
 |---|---|---|
-| **SQLite** (default) | Local dev; small / single-instance production | Zero setup, in-process (fastest for reads). Ships **EF migrations**, applied on boot. Single writer — heavy concurrent writes serialize. |
+| **SQLite** (default) | Local dev; small / single-instance production | Zero setup, in-process (fastest for reads). Single writer — heavy concurrent writes serialize. |
 | **PostgreSQL** | Production (recommended) | Scaffold ships `docker-compose.yml` → `docker compose up -d` is a local Postgres in one command. |
 | **SQL Server** | Production on the Microsoft stack | Scaffold ships `docker-compose.yml`. |
 
-**Migrations vs. `EnsureCreated`.** SQLite ships a flattened `InitialCreate` and applies migrations on
-boot. Postgres / SQL Server scaffolds create their schema directly from the model with **`EnsureCreated`**
-on first boot, so they run immediately — but without versioned migration history. The boot logic is
-simply: SQLite → `Database.Migrate()`, server providers → `Database.EnsureCreated()`.
+Every provider ships **EF migrations**, applied on boot. A scaffold starts with one, `InitialCreate`, for
+the provider it was created for and exactly the features it was created with: `Data/Migrations/Sqlite`,
+`Data/Migrations/SqlServer` or `Data/Migrations/Postgres`. From then on every schema change is the normal flow —
+`dotnet ef migrations add <Name> --project YourApp.Server`, applied on the next boot (or
+`dotnet ef database update`). Commit the migrations folder.
 
-#### Moving a server DB to migrations
+**A forgotten migration stops the boot.** If an entity changed and no migration covers it, startup fails
+with EF Core's "pending changes" error rather than running against a schema that doesn't match;
+`dotnet ef migrations add <Name>` then shows what changed. Since the shipped migration matches the model
+exactly, your first migration holds only your own change.
 
-`EnsureCreated` is only the *starting* schema. When you want versioned, evolvable schema on Postgres /
-SQL Server (the production-grade path), switch once — a fresh scaffold has no data, so it's clean:
+**Schemas (Postgres / SQL Server).** The app's tables sit in the default schema (`dbo` / `public`) and
+background jobs keep their own `hangfire` schema, so hand-written SQL needs no prefix. For a schema of the
+app's own, see RECIPES #24.
 
-1. **Stop the app** so nothing holds the database open.
-2. **Drop the `EnsureCreated` database.** It has no `__EFMigrationsHistory` table, so a migration can't be
-   applied on top of it. With the bundled docker DB: `docker compose down -v && docker compose up -d`.
-3. **Delete the shipped `Data/Migrations` folder** — it holds the template's SQLite-shaped migration, and
-   you'll regenerate one for your provider.
-4. **Generate the initial migration** for your provider:
-   ```bash
-   dotnet ef migrations add InitialCreate --project YourApp.Server
-   ```
-5. **Apply it:** `dotnet ef database update --project YourApp.Server`.
-6. **Auto-apply on boot (optional but recommended):** in `Program.cs`, change the database-init line from
-   `db.Database.EnsureCreated();` to `db.Database.Migrate();`. From here every schema change is the normal
-   `dotnet ef migrations add <Name>` → `dotnet ef database update`. Commit the `Data/Migrations` folder.
+**Switching provider later.** A provider the project has no migrations for still runs — the schema is
+built from the model on first boot, with a warning — but that schema can't evolve. Add migrations for the
+new provider (delete the old provider's set, drop the database, `dotnet ef migrations add InitialCreate`)
+before relying on it. Moving a SQLite project to a server DB also needs that provider's EF package
+(`Npgsql.EntityFrameworkCore.PostgreSQL` or `Microsoft.EntityFrameworkCore.SqlServer`).
 
-> The runtime already supports migrations on any provider — `EnsureCreated` is just the chosen *starting*
-> schema for server DBs, so the scaffold builds and runs without shipping fragile per-provider migration
-> sets. SQLite users skip all of this; migrations are there from the start.
+**Projects scaffolded before per-provider migrations** shipped SQLite's set and built server schemas with
+`EnsureCreated`, which can't add a column. Move one over once, while it has no data you need: drop the
+database, delete `Data/Migrations`, `dotnet ef migrations add InitialCreate`, and in
+`Data/Seed/DatabaseSeeder.cs` replace `EnsureCreated()` with `Migrate()`.
 
-**Switching an existing SQLite project to a server DB:** add the provider's EF package (`Npgsql.
-EntityFrameworkCore.PostgreSQL` or `Microsoft.EntityFrameworkCore.SqlServer`), set `Database:Provider` +
-the connection string, and regenerate migrations for the new provider.
+**Testing on your engine.** The integration suite runs on a throwaway SQLite file by default; set
+`TEST_DATABASE=sqlserver` (LocalDB unless `TEST_DATABASE_SERVER` names another server) or
+`TEST_DATABASE=postgres` with `TEST_DATABASE_SERVER="Host=…;Username=…;Password=…"` to run the same suite
+on the engine you deploy — collation, date/decimal storage and LINQ translation all differ from SQLite.
+Each fixture creates and drops its own `test_…` database, and on the shipped provider the run also proves
+the migrations apply and cover the model.
 
 #### Dev/prod split (SQLite locally, server DB in production)
 
@@ -154,6 +157,10 @@ but carries a real **parity risk**: SQLite stores dates and money differently (N
 SQLite-only value converters), and case-sensitivity, JSON querying and concurrency all differ — so you
 develop and test against a *different* engine than you ship. **Prefer the bundled docker-compose** to
 develop against the real engine; choose the split only if you accept that trade-off.
+
+The project ships the **server** provider's migrations; the SQLite dev database is built from the model,
+so delete it when the model changes, and generate migrations against the server provider:
+`dotnet ef migrations add <Name> --project YourApp.Server -- --Database:Provider sqlserver` (or `postgres`).
 
 ### 3.3 Email
 
@@ -202,32 +209,6 @@ site's factory reset) to seed again.
 - Set `App:ClientUrl` if the SPA and API are on different origins.
 - Provide OAuth credentials for any providers you want visible.
 
-### 3.6 Scaffolding options
-
-Three ways to create a project, all driving the same options:
-
-- **CLI wizard** (easiest) — `dotnet tool install -g NetForge.Cli`, then `netforge new` walks you through edition, database, features, OAuth, and theme, resolves feature dependencies, and runs `dotnet new` for you. Scriptable too: `netforge new -n MyApp --tier basic --with dashboard,webhooks --yes` (or `--dry-run`).
-- **Raw template** — the free Basic edition is `dotnet new install NetForge.Templates`, then `dotnet new netforge -n MyApp`. The full Pro template (`NetForge.Pro.Templates`, with the `--tier`/feature/database flags below) installs from the Pro feed — [sign in and get a Pro plan](https://netforge.ebenmonney.com) and your CLI feed token + install command are on your dashboard.
-- **Online configurator** — pick features visually at <https://netforge.ebenmonney.com/#configure> and download a ZIP.
-
-> **Prefer not to scaffold at all?** Describe your app in plain language and NetForge's AI builds the whole thing for you — and a real senior developer backs every build, free with every plan. Configure it yourself or let AI build it; either way you download a standard ASP.NET Core + React/Angular app on the database you chose, with no lock-in. Start at <https://netforge.ebenmonney.com/ai>.
-
-The options map 1:1 across all three:
-
-| CLI flag | Configurator | Values | Default | Effect |
-|---|---|---|---|---|
-| `-n, --name` | Project name | identifier | `NetForge` | Names the solution, namespaces, and folders. |
-| `--tier` | Edition | `pro` \| `basic` | `pro` | `basic` strips the premium subsystems (multi-tenancy, webhooks, audit, dashboard, search, notifications, jobs, 2FA/OAuth/sessions, file uploads, export, PWA/tour/changelog, demo) for the free MIT edition. |
-| `--database` | Database | `sqlite` \| `postgres` \| `sqlserver` | `sqlite` | Provider the scaffold is wired for ([§3.2](#32-database-providers)). Server DBs ship a docker-compose. |
-| `--devSplit` | Use SQLite for local dev | `true` \| `false` | `false` | (Server DB only) SQLite locally, server DB in production — parity caveat above. |
-| `--IncludeDemo` | Demo (Sales) domain | `true` \| `false` | `true` (Pro) | The sample Sales vertical + its tests. Pro only. |
-| `--brandColor` | Accent colour | CSS colour | (default theme) | Starting brand accent, baked into the scaffold. |
-| `--brandTheme` | Theme | `ocean`/`forest`/`sunset`/`zinc`/… | (default theme) | Starting curated theme. |
-| `--opt<Feature>` | per-feature toggles | `default`/`on`/`off` | `default` | Force an individual subsystem on/off regardless of tier (e.g. `--optWebhooks off`). |
-| `--Google` / `--Microsoft` / `--GitHub` | OAuth providers | `true`/`false` | `true` | Include that OAuth provider's wiring (still config-gated at runtime). |
-
-Everything is tunable later — the database via `Database:Provider`, the theme/accent via
-`/admin/appearance`, permissions via `/admin/roles`.
 
 ---
 
@@ -539,14 +520,16 @@ database, so the catalog has pictures without anyone uploading by hand — same 
   come pre-placed for anyone who can read orders.
 - **Comments & @mentions** — every Sales record's detail page has a **comments** thread beside its
   history. Type **@** to mention a teammate from an autocomplete list; they get a notification linking
-  straight back to the record. You can delete your own comments (moderators can delete any).
+  straight back to the record. You can delete your own comments (moderators can delete any). A thread is as
+  private as its record: only people who can open the record can read or post, and only they can look up
+  someone to mention.
 
 ### 8.11 Multi-tenancy (optional)
 NetForge ships with always-on multi-tenancy plumbing that stays **invisible until you turn it on** —
 single-tenant developers see no "tenant" anywhere. Flip it with one config setting:
 
 ```jsonc
-"Tenancy": { "Mode": "MultiTenant", "Resolution": "UserClaim" } // or Subdomain | Path | Header
+"Tenancy": { "Mode": "MultiTenant" } // Resolution defaults to UserClaim; or Host | Subdomain | Path | Header
 ```
 
 Once on:
@@ -557,18 +540,36 @@ Once on:
 - **Per-tenant roles** — a user's roles are scoped to a tenant. The same person can be Admin in one tenant
   and a read-only member in another; their permissions re-project the moment they switch. Role *definitions*
   (in `/admin/roles`) are shared; the *assignment* is per-tenant, managed on each tenant's detail page.
+- **Tenant admins** — Admin in a customer's tenant administers *that tenant*: its members, invitations,
+  joining rules, appearance, webhooks, audit log and data. Platform-wide permissions (user accounts, role
+  definitions, app settings, tenants, health, background jobs) apply only in the default tenant, so host
+  administration happens there. Inside another tenant, `/admin/tenants` opens that tenant's own page, and
+  its member, invitation and joining routes refuse every other tenant. Nobody can change their own roles or
+  remove themselves.
 - **Tenant switcher** — a control in the top bar lists the tenants you belong to; switching re-tints the
   app with that tenant's brand colour and reloads into its data. On a narrow phone it shows just its icon
   (there is no room for a name), and on the very narrowest it moves off the bar entirely — into the
   **account menu** in React, the **navigation drawer** in Angular, where the full name fits again.
 - **Invitations** — invite someone by email to a tenant with a role. They get a signed link to an
   **accept** page (sign-in required); accepting adds the membership. Pending invitations can be revoked.
+- **Who can join** — by default a tenant is invitation-only: someone who signs up, even on the tenant's own
+  address, lands in the default tenant. The tenant's page has a **Who can join** card with two rules, each
+  with its own role: **people with an email at these domains** (e.g. `ucc.edu.gh`) and **anyone**. Joining
+  happens when the new account's email is confirmed, which is what proves the address; a domain match wins
+  over the open rule. It applies to sign-ups on the tenant's own address, so it needs `Host`, `Subdomain`,
+  `Path` or `Header` resolution. An OAuth sign-up can join only through the open rule (providers don't all
+  prove the email is the user's), and a role that grants every permission can never be given this way.
 - **Isolation** — every tenant-scoped record carries a `TenantId` and is filtered automatically, so one
   tenant never sees another's data. The active tenant always derives from the signed-in user, so a forged
   subdomain or header can't reach a tenant you don't belong to.
 
-Resolution strategies: **UserClaim** (from the signed-in user — best for localhost/SPA), **Subdomain**
-(`acme.app.com`), **Path** (`/acme/…`), or **Header** (`X-Tenant-Id`).
+Resolution strategies: **UserClaim** (the default — from the signed-in user; right whenever one hostname
+serves everyone), **Host** (each customer on their own domain, via `"HostMap": { "portal.acme.com": "acme" }`),
+**Subdomain** (`acme.app.com`; consults `HostMap` first), **Path** (`/acme/…`), or **Header** (`X-Tenant-Id`).
+A request can only name a tenant that exists — an unmapped host or a label/segment/header that isn't a
+tenant's id names none and falls back to the signed-in user's tenant (or the default), so
+`demo.example.com` never invents a tenant called `demo`. The setting is validated at startup: a misspelt
+strategy, or `Host` with an empty map, fails the boot with a message saying why.
 
 ### 8.12 Polish & differentiators
 - **Install as an app (PWA)** — on a supported browser, NetForge offers an **Install** banner; once
@@ -604,8 +605,7 @@ spinners or raw error JSON — and adapts to phone viewports (sidebar → drawer
 | **Inspect jobs** | `https://localhost:7000/hangfire`. |
 | **Add a feature / permission / setting / job** | Copy the `_Template` slice and follow the long-form how-tos in [RECIPES.md](RECIPES.md) (quick version in [../CLAUDE.md](../CLAUDE.md); one-screen cheat-sheet in [CONVENTIONS.md](CONVENTIONS.md)). |
 | **Add a language** | Drop `src/locales/<code>.json` and add one entry to `src/i18n.config.ts` (`code`, autonym, `dir`). |
-| **Switch database** | Change `ConnectionStrings:Default` (PostgreSQL/SQL Server) and re-run migrations. |
-| **Scaffold a fresh app from this template** | `dotnet new netforge -n MyApp` — toggles: `--tier` (`pro`/`basic`), `--IncludeDemo`, `--Google`/`--Microsoft`/`--GitHub`. See the [configurator reference](https://docs.netforge.ebenmonney.com/reference/configurator). |
+| **Switch database** | Add migrations for the new provider first; see *Switching provider later* in [§3.2](#32-database-providers). |
 
 ---
 
@@ -625,4 +625,4 @@ routes) · TanStack Query + Table · React Hook Form + Zod · sonner · lucide-r
 - **[RECIPES.md](RECIPES.md)** — copy-pasteable how-tos for extending the app (add a feature, widget, webhook, language, …).
 - **[CONVENTIONS.md](CONVENTIONS.md)** — the one-screen conventions cheat-sheet.
 - **[../CLAUDE.md](../CLAUDE.md)** — the canonical agent/contributor guide (architecture, conventions, what to do).
-- **[docs.netforge.ebenmonney.com](https://docs.netforge.ebenmonney.com)** — the full online documentation, with a tier-aware feature reference and the editions breakdown.
+- **[The online documentation](https://docs.netforge.ebenmonney.com/)** — every feature, marked Community or Pro, plus the editions breakdown.

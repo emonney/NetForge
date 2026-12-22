@@ -4,7 +4,7 @@ Long-form, copy-pasteable how-tos for the common extension tasks. The short vers
 
 **The golden rule:** almost every recipe starts by copying `_Template/` (backend) or `_template/` (frontend). The scaffolding is the canonical shape — don't hand-roll from memory.
 
-**Edition note:** some recipes cover optional subsystems (search, webhooks, the dashboard, export, multi-tenancy) that a trimmed/Community scaffold may not include. The full online docs — which mark each feature Community or Pro — are at <https://docs.netforge.ebenmonney.com>.
+**Edition note:** some recipes cover optional subsystems (search, webhooks, the dashboard, export, multi-tenancy) that a trimmed/Community scaffold may not include. The full online docs — which mark each feature Community or Pro — are at <https://docs.netforge.ebenmonney.com/>.
 
 ## Contents
 
@@ -30,6 +30,8 @@ Long-form, copy-pasteable how-tos for the common extension tasks. The short vers
 20. [Rate-limit or version a slice](#20-rate-limit-or-version-a-slice)
 21. [Test a slice](#21-test-a-slice)
 22. [Announce a release / add an onboarding step](#22-announce-a-release--add-an-onboarding-step)
+23. [Model an organisation hierarchy (org-unit tree)](#23-model-an-organisation-hierarchy-org-unit-tree)
+24. [Give the app's tables their own schema](#24-give-the-apps-tables-their-own-schema)
 
 ---
 
@@ -255,6 +257,15 @@ export const projectsApi = {
 3. Assign to a role at `/admin/roles`.
 
 Wildcards work: a role granted `projects.*` satisfies every `projects.x`. The permission auto-appears in the admin catalog because any `*Permissions` class is reflection-discovered.
+
+**Platform-wide permissions.** If the permission acts on the whole app rather than on one tenant's data — accounts, role definitions, app-scoped settings, infrastructure — mark it `[HostPermission]` (on the constant, or on the class for all of them):
+
+```csharp
+[HostPermission] // users are the platform's accounts, not one tenant's
+public static class UserPermissions { ... }
+```
+
+With multi-tenancy on, a host permission applies only in the default tenant, where host admins work. In any other tenant it's dropped from the principal, and `*` or `group.*` grants only the tenant-level permissions they cover, so a customer tenant's Admin administers that tenant and nothing else. Single-tenant apps never see the difference. Leave it off a permission over `ITenantScoped` data, which is nearly every slice.
 
 ---
 
@@ -583,7 +594,23 @@ Every entity audited through the EF interceptor has a history at `(entityType, e
 <Comments entityType="Project" entityId={String(project.id)} />
 ```
 
-`<AuditTimeline>` is the read-only activity feed; `<Comments>` adds discussion with `@mention` → notification and an autocomplete composer (deletes are author-or-`comments.moderate`). Nothing to wire on the backend — `/api/comments` and the audit query API already exist.
+`<AuditTimeline>` is the read-only activity feed; `<Comments>` adds discussion with `@mention` → notification and an autocomplete composer (deletes are author-or-`comments.moderate`).
+
+**Declare the record as a comment target** — a thread is exactly as private as its record, so the comments API refuses any type no slice has declared. One line per record type, in the slice (reflection-discovered):
+
+```csharp
+internal sealed class ProjectCommentTargets : ICommentTargetProvider
+{
+    public IEnumerable<CommentTarget> Targets =>
+    [
+        new("Project", ProjectPermissions.Read, (db, id, ct) => int.TryParse(id, out var key)
+            ? db.Set<Project>().AnyAsync(p => p.Id == key, ct)   // under the tenant filter
+            : Task.FromResult(false)),
+    ];
+}
+```
+
+Reading, posting, and the `@mention` people lookup then all need `projects.read`, the record must exist in the caller's tenant, and the people offered to mention are that tenant's members.
 
 ---
 
@@ -682,3 +709,124 @@ Stack: **xUnit v3 + Shouldly + NSubstitute**. Integration tests share a `CustomW
 **Onboarding tour** — mark the target element with `data-tour="projects-nav"`, then add a step in `src/lib/onboarding/tour.ts`. Steps whose target isn't visible are dropped automatically, so it's safe to reference conditionally-rendered UI.
 
 **PWA** — no per-feature wiring. The service worker precaches new assets on the next production build automatically (it's off in dev so HMR never fights a cache).
+
+## 23. Model an organisation hierarchy (org-unit tree)
+
+Departments inside faculties inside colleges, regions inside divisions, cost centres, branches: any "units
+inside units" structure whose depth differs from one customer to the next. NetForge doesn't ship one, since
+most apps never need it, but it is easy to get quietly wrong. Build it this way: one self-referencing,
+tenant-scoped entity whose ancestry is a **materialised path**, and one service that is the only code allowed
+to change it.
+
+**The entity** (copy `_Template`, then):
+
+```csharp
+public sealed class OrgUnit : ITenantScoped
+{
+    public Guid Id { get; set; }                // assigned in code: it is part of Path
+    public string TenantId { get; set; } = string.Empty;
+    public required string Name { get; set; }
+    public string? Kind { get; set; }           // "Department", "Region": a label, not a depth
+    public Guid? ParentId { get; set; }
+    public OrgUnit? Parent { get; set; }
+    public string Path { get; set; } = "";      // "/{rootId:N}/{childId:N}/", slash-TERMINATED
+    public int Depth { get; set; }              // 0 at a root; stored, not counted
+    public bool IsActive { get; set; } = true;  // retired, never deleted
+}
+
+// EfConfig.cs
+builder.Property(x => x.Id).ValueGeneratedNever();
+builder.Property(x => x.Path).HasMaxLength(400).IsRequired(); // indexable: SQL Server caps a key at 1,700 bytes
+builder.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+builder.HasIndex(x => new { x.TenantId, x.Path });           // every rollup is a range scan on this
+```
+
+**The service** owns `Path` and `Depth`: create, rename, move, retire, and nothing else writes them.
+
+```csharp
+public sealed class OrgUnitTree(AppDbContext db, IAuditService audit)
+{
+    public const int MaxDepth = 10;
+
+    public IQueryable<OrgUnit> Subtree(string path) => db.Set<OrgUnit>().Where(u => u.Path.StartsWith(path));
+
+    private static string PathFor(OrgUnit? parent, Guid id) => $"{parent?.Path ?? "/"}{id:N}/";
+
+    public async Task MoveAsync(Guid unitId, Guid? newParentId, CancellationToken ct)
+    {
+        var unit = await RequireAsync(unitId, ct);
+        var parent = newParentId is { } id ? await RequireAsync(id, ct) : null;
+
+        // A prefix test, not a parent-chain walk: it stays right when the tree is already corrupt.
+        if (parent is not null && parent.Path.StartsWith(unit.Path, StringComparison.Ordinal))
+            throw new BadRequestException($"“{parent.Name}” sits inside “{unit.Name}”. Move that unit out first.");
+
+        var oldPath = unit.Path;
+        var newPath = PathFor(parent, unit.Id);
+        var depthShift = (parent is null ? 0 : parent.Depth + 1) - unit.Depth;
+        if (await Subtree(oldPath).MaxAsync(u => u.Depth, ct) + depthShift >= MaxDepth)
+            throw new BadRequestException($"That move would push part of “{unit.Name}” past {MaxDepth} levels.");
+
+        // One statement for the unit and its whole subtree, parent link included, so they never disagree.
+        await Subtree(oldPath).ExecuteUpdateAsync(s => s
+            .SetProperty(u => u.ParentId, u => u.Id == unitId ? newParentId : u.ParentId)
+            .SetProperty(u => u.Path, u => newPath + u.Path.Substring(oldPath.Length))
+            .SetProperty(u => u.Depth, u => u.Depth + depthShift), ct);
+
+        // ExecuteUpdate bypasses the change tracker, so the audit interceptor never sees it.
+        await audit.LogAsync("OrgUnits", "Moved", nameof(OrgUnit), unit.Id.ToString(), new { to = newParentId }, ct);
+    }
+
+    // CreateAsync: Id = Guid.CreateVersion7(), Path = PathFor(parent, Id), Depth = parent.Depth + 1.
+    // RetireAsync: refuse while an active child (or anything your domain assigns to units) sits under it.
+}
+```
+
+A rollup is then one indexed query, whatever the depth:
+
+```csharp
+var unitIds = tree.Subtree(unit.Path).Where(u => u.IsActive).Select(u => u.Id);
+var headcount = await db.Set<Staff>().CountAsync(s => unitIds.Contains(s.OrgUnitId), ct);
+```
+
+Each rule below, broken, gives a quietly wrong number rather than an exception:
+
+- **The trailing slash is load-bearing.** Without it `/1` is a prefix of `/14`, and a rollup absorbs a sibling.
+- **The path holds ids, not names**, so a rename touches one row. The id is in the path, so it is assigned
+  before the row is saved.
+- **Bound the depth.** It keeps `Path` indexable and is the cheap half of cycle prevention.
+- **Retire, don't delete**, so last year's numbers stay true.
+- **Sibling names are unique among active units, ignoring case**, checked in the service: a filtered unique
+  index is provider-specific, and providers disagree on whether NULL parents (roots) collide.
+- Run the tests on your production engine too (`TEST_DATABASE=sqlserver|postgres`): a `Substring` inside
+  `ExecuteUpdate` is exactly where providers differ.
+
+## 24. Give the app's tables their own schema
+
+*Postgres / SQL Server.* Tables sit in the default schema (`dbo` / `public`), which is what every tool, tutorial
+and hand-written query expects. When a DBA wants the app in a schema of its own (one `GRANT … ON SCHEMA` for a
+reporting login, or a database shared with other systems), it is one line plus a migration:
+
+```csharp
+// AppDbContext.OnModelCreating, right after base.OnModelCreating(builder). SQLite has no schemas.
+if (!Database.IsSqlite())
+    builder.HasDefaultSchema("app");
+```
+
+```bash
+dotnet ef migrations add MoveToAppSchema   # EnsureSchema + a move per table; data is kept
+```
+
+- **Raw SQL now needs the prefix** on the server engines (`app.Products`) but must not have it on SQLite. A
+  statement written against the SQLite dev database passes there and fails in production, so build the name
+  from the model, delimited for whichever provider is running:
+
+  ```csharp
+  var products = db.Model.FindEntityType(typeof(Product))!;
+  var table = db.GetService<ISqlGenerationHelper>()
+      .DelimitIdentifier(products.GetTableName()!, products.GetSchema()); // [app].[Products] · "app"."Products" · "Products"
+  ```
+- `HasDefaultSchema` leaves EF's `__EFMigrationsHistory` where it is. That's fine: it's bookkeeping, not app
+  data. Moving it too (`.MigrationsHistoryTable("__EFMigrationsHistory", "app")` on the provider in
+  `Program.cs`) is only safe on a database that has no history yet; on an existing one, move the table by hand
+  first, or EF won't find it and will try to re-run every migration.

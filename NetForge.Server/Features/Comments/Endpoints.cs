@@ -7,15 +7,17 @@ using NetForge.Server.Platform.Authorization;
 using NetForge.Server.Platform.Errors;
 using NetForge.Server.Platform.Features;
 using NetForge.Server.Platform.Filters;
+using NetForge.Server.Platform.MultiTenancy;
 
 namespace NetForge.Server.Features.Comments;
 
 /// <summary>
-/// Comments on any entity, keyed by <c>(entityType, entityId)</c> — the same coordinate the audit
-/// timeline uses, so a record's detail page shows discussion next to history. Reading and posting need
-/// only authentication; deleting is allowed for the author or anyone with <c>comments.moderate</c>.
-/// <c>@mentions</c> in a comment notify the named users (resolved by display name, username, or email
-/// local-part) with a deep link back to the record.
+/// Comments on a record, keyed by <c>(entityType, entityId)</c> — the same coordinate the audit timeline
+/// uses, so a record's detail page shows discussion next to history. A thread is exactly as private as its
+/// record: reading, posting, and looking up people to mention all need the permission that reading the
+/// record needs (its <see cref="CommentTarget"/>), and the record must exist in the caller's tenant. Deleting
+/// is allowed for the author or anyone with <c>comments.moderate</c>. <c>@mentions</c> notify the named
+/// members of this tenant (by display name, username, or email local-part) with a deep link to the record.
 /// </summary>
 public sealed partial class CommentEndpoints : IFeatureEndpoints
 {
@@ -37,8 +39,10 @@ public sealed partial class CommentEndpoints : IFeatureEndpoints
     }
 
     private static async Task<IResult> List(
-        string entityType, string entityId, AppDbContext db, HttpContext http, CancellationToken ct)
+        string entityType, string entityId, CommentTargetCatalog targets, AppDbContext db, HttpContext http,
+        CancellationToken ct)
     {
+        await RequireReadableAsync(entityType, entityId, targets, db, http, ct);
         var me = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
         var canModerate = Can(http, CommentPermissions.Moderate);
 
@@ -62,9 +66,10 @@ public sealed partial class CommentEndpoints : IFeatureEndpoints
 
     private static async Task<IResult> Create(
         string entityType, string entityId, CreateCommentRequest req,
-        AppDbContext db, UserManager<AppUser> users,
+        CommentTargetCatalog targets, AppDbContext db, UserManager<AppUser> users, ITenantContext tenant,
         HttpContext http, CancellationToken ct)
     {
+        await RequireReadableAsync(entityType, entityId, targets, db, http, ct);
         var author = await users.GetUserAsync(http.User) ?? throw new UnauthorizedException("Sign in to comment.");
         var authorName = author.DisplayName ?? author.Email ?? author.UserName ?? "Unknown";
 
@@ -98,11 +103,15 @@ public sealed partial class CommentEndpoints : IFeatureEndpoints
         return Results.NoContent();
     }
 
-    // Lightweight user directory for the composer's @mention autocomplete (any signed-in user).
-    private static async Task<IResult> Mentionable(string? q, AppDbContext db, HttpContext http, CancellationToken ct)
+    // The composer's @mention autocomplete: members of this tenant, offered only to someone who can read the
+    // record being discussed — otherwise it is a people directory open to anyone who can sign up.
+    private static async Task<IResult> Mentionable(
+        string entityType, string entityId, string? q, CommentTargetCatalog targets, AppDbContext db,
+        ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
+        await RequireReadableAsync(entityType, entityId, targets, db, http, ct);
         var me = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var query = db.Set<AppUser>().AsNoTracking().Where(u => u.Id != me);
+        var query = MembersOf(db, tenant.TenantId).Where(u => u.Id != me);
         if (!string.IsNullOrWhiteSpace(q))
         {
             var term = q.Trim();
@@ -141,6 +150,23 @@ public sealed partial class CommentEndpoints : IFeatureEndpoints
         if (!string.IsNullOrWhiteSpace(userName))
             yield return userName.ToLowerInvariant();
     }
+
+    private static async Task RequireReadableAsync(
+        string entityType, string entityId, CommentTargetCatalog targets, AppDbContext db, HttpContext http,
+        CancellationToken ct)
+    {
+        var target = targets.Find(entityType) ?? throw new NotFoundException($"'{entityType}' records have no discussion.");
+        if (!Can(http, target.ReadPermission))
+            throw new ForbiddenException("You can't see this record, so you can't see or join its discussion.");
+        // Under the tenant filter, so another tenant's record reads as missing.
+        if (!await target.ExistsAsync(db, entityId, ct)) throw new NotFoundException(entityType, entityId);
+    }
+
+    // People in this tenant: anyone holding a role in it, plus anyone whose active tenant it is. Users are a
+    // global table (one account, many tenants), so nothing filters them by tenant on its own.
+    private static IQueryable<AppUser> MembersOf(AppDbContext db, string tenantId) =>
+        db.Set<AppUser>().AsNoTracking().Where(u =>
+            u.TenantId == tenantId || db.Set<TenantUserRole>().Any(r => r.UserId == u.Id && r.TenantId == tenantId));
 
     private static bool Can(HttpContext http, string permission) =>
         PermissionClaims.Satisfies(http.User.FindAll(PermissionClaims.ClaimType).Select(c => c.Value), permission);

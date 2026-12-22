@@ -107,8 +107,8 @@ function Composer({
   const [highlight, setHighlight] = useState(0);
 
   const suggestions = useQuery({
-    queryKey: ['comments', 'mentionable', mention?.query ?? ''],
-    queryFn: () => commentsApi.mentionable(mention?.query ?? ''),
+    queryKey: ['comments', 'mentionable', entityType, entityId, mention?.query ?? ''],
+    queryFn: () => commentsApi.mentionable(entityType, entityId, mention?.query ?? ''),
     enabled: mention !== null,
   });
   const options = mention ? suggestions.data ?? [] : [];

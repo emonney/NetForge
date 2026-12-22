@@ -28,6 +28,9 @@ builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
     // The active provider is config-driven (Database:Provider) so one build runs on any of the three, and a
     // dev/prod split is just a different value per environment. SQLite is the default. The model itself is
     // provider-agnostic — the SQLite-only value converters in AppDbContext are gated on Database.IsSqlite().
+    // The server providers retry transient failures (a failover, a dropped pooled connection, a throttled
+    // cloud tier): standard for any hosted database, and safe here because TransactionFilter opens its
+    // transaction inside the execution strategy. Code that opens a transaction of its own must do the same.
     switch ((builder.Configuration["Database:Provider"] ?? "sqlite").Trim().ToLowerInvariant())
     {
         default:
@@ -37,13 +40,7 @@ builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
     options.ConfigureWarnings(w => w
         // The model scan deliberately excludes _Template, so until the first real slice
         // lands it legitimately finds zero configs — silence that benign startup warning.
-        .Ignore(CoreEventId.NoEntityTypeConfigurationsWarning)
-        // A trimmed edition (Basic, or any --opt<Feature> off) drops some feature entities from the
-        // model, but their tables stay in the shipped migrations (created dormant — see RELEASING.md).
-        // That makes the model legitimately differ from the migrations snapshot, so don't let EF Core
-        // throw PendingModelChangesWarning when Program.cs calls Database.Migrate() on boot. (In a full
-        // build the model matches the snapshot, so this never fires — it's a no-op there.)
-        .Ignore(RelationalEventId.PendingModelChangesWarning));
+        .Ignore(CoreEventId.NoEntityTypeConfigurationsWarning));
     // Tenant interceptor stamps the active tenant onto new ITenantScoped rows; resolved per scope. Core
     // (single-tenant mode stamps "default").
     options.AddInterceptors(serviceProvider.GetRequiredService<TenantInterceptor>());

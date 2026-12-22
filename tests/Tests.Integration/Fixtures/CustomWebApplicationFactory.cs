@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -7,35 +8,42 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NetForge.Server.Data;
+using NetForge.Server.Data.Migrations;
+using Serilog.Core;
+using Serilog.Events;
 
 namespace NetForge.Tests.Integration.Fixtures;
 
 /// <summary>
 /// Boots the real application pipeline in-memory (every slice, filter, the global ProblemDetails
-/// handler, authorization) against a throwaway SQLite database, so a test exercises an endpoint exactly
-/// as production would. Two deliberate swaps: the database points at a temp file (a real file, not
-/// shared-cache in-memory, so the background audit writer's own connection can write concurrently), and
-/// authentication runs through <see cref="TestAuthHandler"/> instead of cookies.
+/// handler, authorization) against a throwaway database, so a test exercises an endpoint exactly as
+/// production would. Two deliberate swaps: the database is a <see cref="TestDatabase"/> — a SQLite temp
+/// file by default (a real file, not shared-cache in-memory, so the background audit writer's own
+/// connection can write concurrently), or the engine <c>TEST_DATABASE</c> names — and authentication runs
+/// through <see cref="TestAuthHandler"/> instead of cookies.
 ///
-/// The environment is "Testing" (not Development), so Program.cs skips its boot-time migrate + dev
-/// seeders; this fixture instead creates the schema from the model and seeds the shared Bogus catalog
-/// once (see <see cref="InitializeAsync"/>). Shared across the integration suite via a collection fixture.
+/// Program.cs migrates and seeds on boot in every environment; "Testing" (not Development) just skips the
+/// dev demo data. On the provider the project ships migrations for, <see cref="InitializeAsync"/> then
+/// refuses to start if any migration is still pending — a boot failure would otherwise be logged and
+/// papered over — and its failure carries what the app logged while booting. Shared across the integration
+/// suite via a collection fixture.
 /// </summary>
 public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string LoginEmail = "integration-admin@netforge.test";
     public const string LoginPassword = "IntegrationP@ss1";
 
-    // A real file (deleted on dispose) rather than ":memory:" — multiple connections (the request scope
-    // plus the background AuditWriter) can open it without the single-connection in-memory limitation.
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"netforge-test-{Guid.NewGuid():N}.db");
+    private readonly TestDatabase _database = new();
     private readonly string _hangfirePath = Path.Combine(Path.GetTempPath(), $"netforge-test-hangfire-{Guid.NewGuid():N}.db");
+    private readonly AppErrors _appErrors = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        // Keep Hangfire's own SQLite store out of the repo working tree.
-        builder.UseSetting("ConnectionStrings:Hangfire", _hangfirePath);
+        // On SQLite, keep Hangfire's own store out of the repo working tree. A server provider's store shares
+        // the test database (its own schema) and is dropped with it.
+        if (TestDatabase.Provider == "sqlite")
+            builder.UseSetting("ConnectionStrings:Hangfire", _hangfirePath);
 
         /*
          * Point the app's OWN provider switch at the throwaway file rather than re-registering
@@ -45,11 +53,15 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
          * ("Only a single database provider can be registered"). Going through configuration also
          * keeps Program.cs's interceptors, one of which (TenantInterceptor) the old swap dropped.
          */
-        builder.UseSetting("Database:Provider", "sqlite");
-        builder.UseSetting("ConnectionStrings:Default", $"Data Source={_dbPath}");
+        builder.UseSetting("Database:Provider", TestDatabase.Provider);
+        builder.UseSetting("ConnectionStrings:Default", _database.ConnectionString);
 
         builder.ConfigureTestServices(services =>
         {
+            // Program.cs logs a failed migrate + seed and boots on, to a console the test output never shows,
+            // so a failed initialization couldn't say why. Its logger takes sinks from DI (ReadFrom.Services).
+            services.AddSingleton<ILogEventSink>(_appErrors);
+
             // Make the header-driven test scheme the default authenticator/challenger. AddIdentity pins
             // DefaultAuthenticate/Challenge to the cookie scheme explicitly, so overriding DefaultScheme
             // alone isn't enough — all three must point at "Test". The cookie scheme stays registered
@@ -77,11 +89,34 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public async ValueTask InitializeAsync()
     {
+        try
+        {
+            await InitializeHostAsync();
+        }
+        catch (Exception ex) when (!_appErrors.IsEmpty)
+        {
+            throw new InvalidOperationException(
+                $"The test host didn't initialize. While booting, the app logged:{Environment.NewLine}{_appErrors}", ex);
+        }
+    }
+
+    private async Task InitializeHostAsync()
+    {
         using var scope = Services.CreateScope();
         var sp = scope.ServiceProvider;
 
         var db = sp.GetRequiredService<AppDbContext>();
-        await db.Database.EnsureCreatedAsync(); // schema from the model (incl. the HasData "default" tenant)
+        if (db.Database.ProviderName == ShippedMigrations.ProviderName)
+        {
+            var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+            if (pending.Count > 0)
+                throw new InvalidOperationException(
+                    $"Boot left {pending.Count} migration(s) unapplied ({string.Join(", ", pending)}).");
+        }
+        else
+        {
+            await db.Database.EnsureCreatedAsync(); // no migrations for this provider: the model it is
+        }
 
 
         // A confirmed user for the real login-flow test.
@@ -99,7 +134,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
         if (!disposing) return;
-        TryDelete(_dbPath);
+        _database.Dispose();
         TryDelete(_hangfirePath);
 
         static void TryDelete(string path)
@@ -107,5 +142,23 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             try { if (File.Exists(path)) File.Delete(path); }
             catch (IOException) { /* a background writer may still hold it; the OS reaps temp files */ }
         }
+    }
+
+    /// <summary>The app's Error-and-above log events, each rendered with its exception.</summary>
+    private sealed class AppErrors : ILogEventSink
+    {
+        private readonly ConcurrentQueue<string> _entries = new();
+
+        public bool IsEmpty => _entries.IsEmpty;
+
+        public void Emit(LogEvent logEvent)
+        {
+            if (logEvent.Level < LogEventLevel.Error) return;
+            _entries.Enqueue(logEvent.Exception is null
+                ? logEvent.RenderMessage()
+                : $"{logEvent.RenderMessage()}{Environment.NewLine}{logEvent.Exception}");
+        }
+
+        public override string ToString() => string.Join(Environment.NewLine + Environment.NewLine, _entries);
     }
 }

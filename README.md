@@ -81,7 +81,7 @@ The payoff: a prompt like *"add a Projects feature with CRUD, permissions, and a
 
 **Prerequisites:** .NET SDK **10.0**, Node.js **20+**, and a trusted dev HTTPS cert (`dotnet dev-certs https --trust`, first run only).
 
-By default, development uses a **self-creating SQLite file** — no database to install. You can scaffold for **PostgreSQL** or **SQL Server** instead (recommended for production) at creation time with `--database postgres|sqlserver` (each ships a `docker-compose.yml` so local dev is still one command), or switch later via the `Database:Provider` setting + connection string.
+By default, development uses a **self-creating SQLite file** — no database to install. You can scaffold for **PostgreSQL** or **SQL Server** instead (recommended for production) at creation time with `--database postgres|sqlserver` (each ships a `docker-compose.yml` so local dev is still one command), or move later: change the `Database:Provider` setting + connection string, then generate migrations for the new database.
 
 ```bash
 dotnet run --project NetForge.Server

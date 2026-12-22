@@ -104,7 +104,7 @@ public sealed class AuthEndpoints : IFeatureEndpoints
 
     private static async Task<IResult> Register(
         RegisterRequest req, UserManager<AppUser> users, RoleManager<IdentityRole> roles, IEmailSender email,
-        ISettingService settings, ITenantRoleService tenantRoles, ITenantContext tenant,
+        ISettingService settings, ITenantRoleService tenantRoles,
         IOptions<AppOptions> appOptions, HttpContext http, CancellationToken ct)
     {
         if (await settings.GetAsync<bool>(AccountSettings.AllowRegistration, ct) is false)
@@ -114,7 +114,8 @@ public sealed class AuthEndpoints : IFeatureEndpoints
         var result = await users.CreateAsync(user, req.Password);
         if (!result.Succeeded) throw IdentityErrors(result);
 
-        await AssignDefaultRoleAsync(user, settings, roles, tenantRoles, tenant, ct);
+        // Into the default tenant, never the tenant this anonymous request resolved to.
+            await AssignDefaultRoleAsync(user, TenancyOptions.DefaultTenant, settings, roles, tenantRoles, ct);
 
         var token = await users.GenerateEmailConfirmationTokenAsync(user);
         await AuthEmails.SendEmailConfirmationAsync(
@@ -124,22 +125,24 @@ public sealed class AuthEndpoints : IFeatureEndpoints
     }
 
     // Grants the configured Account.DefaultRole to a brand-new account so the first sign-in shows a
-    // usable app, not an empty shell. Resolved by name in the active tenant (the "default" tenant in
-    // single-tenant mode); a blank or unknown role name is a no-op. No security-stamp refresh is needed
-    // — the principal is built fresh when the user confirms their email and signs in.
+    // usable app, not an empty shell, in the tenant the caller names: the default one for self-sign-up,
+    // the admin's own for an admin-created user. A blank or unknown role name is a no-op. No
+    // security-stamp refresh is needed — the principal is built fresh when the user first signs in.
     internal static async Task AssignDefaultRoleAsync(
-        AppUser user, ISettingService settings, RoleManager<IdentityRole> roles,
-        ITenantRoleService tenantRoles, ITenantContext tenant, CancellationToken ct)
+        AppUser user, string tenantId, ISettingService settings, RoleManager<IdentityRole> roles,
+        ITenantRoleService tenantRoles, CancellationToken ct)
     {
         var roleName = await settings.GetAsync<string>(AccountSettings.DefaultRole, ct);
         if (string.IsNullOrWhiteSpace(roleName)) return;
 
         var role = await roles.FindByNameAsync(roleName);
         if (role is not null)
-            await tenantRoles.GrantRoleAsync(user.Id, tenant.TenantId, role.Id, ct);
+            await tenantRoles.GrantRoleAsync(user.Id, tenantId, role.Id, ct);
     }
 
-    private static async Task<IResult> ConfirmEmail(ConfirmEmailRequest req, UserManager<AppUser> users)
+    private static async Task<IResult> ConfirmEmail(
+        ConfirmEmailRequest req, UserManager<AppUser> users,
+        CancellationToken ct)
     {
         var user = await users.FindByIdAsync(req.UserId);
         if (user is null) throw new BadRequestException("Invalid confirmation link.");

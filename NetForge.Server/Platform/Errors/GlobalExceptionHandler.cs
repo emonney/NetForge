@@ -52,6 +52,12 @@ public sealed class GlobalExceptionHandler(
         // Optimistic concurrency (§6.22): surface a standard 409 the FE can recover from.
         DbUpdateConcurrencyException => new(StatusCodes.Status409Conflict, "CONCURRENCY_CONFLICT", "Conflict",
             "This record was changed by someone else. Refresh and try again.", null),
+        // A body or parameter minimal APIs could not bind (malformed JSON, an enum value it doesn't know, a
+        // route value of the wrong type). ThrowOnBadRequest routes it here; left alone it is a 400 with an
+        // empty body — no message, no traceId, nothing to say which field the client got wrong.
+        BadHttpRequestException bad => new(
+            bad.StatusCode is >= 400 and < 500 ? bad.StatusCode : StatusCodes.Status400BadRequest,
+            "MALFORMED_REQUEST", "Bad Request", bad.Message, null),
         _ => new(StatusCodes.Status500InternalServerError, "INTERNAL_ERROR", "Internal Server Error",
             "An unexpected error occurred.", null),
     };
