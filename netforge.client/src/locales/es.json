@@ -459,11 +459,11 @@
   "promo": {
     "ribbon": {
       "lead": "Esta demo es la propia plantilla NetForge.",
-      "detail": "Configúrala, descárgala y alójala donde quieras: el generador con IA es opcional."
+      "detail": "Configúrala, descárgala y alójala donde quieras."
     },
     "banner": {
       "title": "Esto es la plantilla NetForge, y es tuya.",
-      "body": "Elige las funciones que quieras y descarga una aplicación ASP.NET Core + React estándar con la base de datos que prefieras; alójala donde quieras. Sin IA de por medio.",
+      "body": "Elige las funciones que quieras y descarga una aplicación ASP.NET Core + React estándar con la base de datos que prefieras; alójala donde quieras.",
       "aiLead": "¿Prefieres describir tu aplicación?",
       "aiBody": "La IA de NetForge construye sobre esta misma plantilla, optimizada para el stack, y un desarrollador real te ayuda cuando lo necesites, sin coste adicional."
     },
@@ -474,7 +474,7 @@
     "dismiss": "Ocultar este mensaje",
     "tour": {
       "title": "Hazla tuya",
-      "desc": "Todo lo que acabas de recorrer viene en la plantilla NetForge: configúrala, descárgala y tendrás una aplicación ASP.NET Core + React estándar con la base de datos que elijas. La IA de NetForge es un atajo opcional sobre esa misma plantilla: úsala para adaptarla antes de descargarla, o para construir (e incluso alojar) toda tu aplicación con una IA que conoce este stack a fondo."
+      "desc": "Todo lo que acabas de recorrer viene en la plantilla NetForge: configúrala, descárgala y tendrás una aplicación ASP.NET Core + React estándar con la base de datos que elijas."
     }
   },
   "profile": {
@@ -1124,6 +1124,9 @@
       "no_email": "No pudimos leer un correo de ese proveedor.",
       "create_failed": "No pudimos crear tu cuenta desde ese proveedor.",
       "link_failed": "Esa cuenta ya está vinculada a otro usuario.",
+      "locked": "Esta cuenta está bloqueada temporalmente. Inténtalo más tarde.",
+      "confirm_first": "Confirma tu correo antes de iniciar sesión de esta forma. El enlace está en tu bandeja de entrada.",
+      "link_first": "Ya existe una cuenta con esa dirección. Inicia sesión primero con tu contraseña y luego conecta este proveedor en tu perfil.",
       "generic": "Error al iniciar sesión. Inténtalo de nuevo."
     },
     "oauth": {

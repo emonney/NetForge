@@ -69,10 +69,16 @@ catch (Exception ex)
     app.Logger.LogError(ex, "Database initialization (migrate + seed) failed; the app may be degraded.");
 }
 
+// Links in emails need this app's public address, and only configuration knows it for certain.
+if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(app.Configuration["App:ClientUrl"]))
+    app.Logger.LogWarning(
+        "App:ClientUrl is not set, so links in emails use the address each request came in on. Set it to this app's public address, e.g. https://app.example.com.");
+
+// Outside the exception handler, so it logs the status the client got (a 404, a 401) and not the exception behind it.
+app.UseSerilogRequestLogging();
+
 // Translate exceptions to ProblemDetails before anything else can swallow them.
 app.UseExceptionHandler();
-
-app.UseSerilogRequestLogging();
 
 
 app.UseDefaultFiles();

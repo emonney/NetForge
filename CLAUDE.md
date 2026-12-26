@@ -9,41 +9,44 @@ React SPA, with auth, role-based permissions, an admin console, settings, and th
 
 ## Architecture in 5 bullets
 
-1. **Backend = vertical slices** under `Server/Features/{Domain}/` — each slice owns its `Endpoints.cs`,
+1. **Backend = vertical slices** under `NetForge.Server/Features/{Domain}/` — each slice owns its `Endpoints.cs`,
    `Models.cs`, `Validators.cs`, `EfConfig.cs`, `Mappings.cs`, `Permissions.cs`. Slices self-register via an
    `IFeatureEndpoints` marker — **don't edit `Program.cs` to add a feature.**
-2. **Frontend = file-system routes** under `client/src/pages/{path}/` — the screen is `index.tsx`; `_layout.tsx`
-   wraps a subtree; `meta.ts` holds `{ title, permissions }`. Any `_`-prefixed file/dir is ignored by the router.
+2. **Frontend = file-system routes** under `netforge.client/src/pages/{path}/` — the screen is `index.tsx`; `_layout.tsx`
+   wraps a subtree; `meta.ts` holds `{ title, permissions }`, which describe the page and protect nothing: check
+   the permission in the page. Any `_`-prefixed file/dir is ignored by the router.
 3. **Errors = RFC 7807 ProblemDetails, always.** Never `throw new Exception(...)` — throw a `DomainException`
    subclass and the global handler maps it.
 4. **Lists = `PagedRequest` / `PagedResult<T>`** with operator-suffix query syntax
-   (`?price=gte:10&status=in:a,b&sort=name:asc`); on the FE use `useDataGrid()` + `<DataGrid>`.
+   (`?price=gte:10&status=in:a,b&sort=name:asc`).
+   On the FE use `useDataGrid()` + `<DataGrid>`.
 5. **Cross-cutting concerns = `IEndpointFilter` pipeline** (validation, transaction, performance) —
    applied per slice, not re-implemented per handler. Auditing is not a filter: the EF audit interceptor
    records every write automatically (`IAuditExempt` opts an entity out).
 
 ## Add a feature
 
-1. **BE:** copy `Server/Features/_Template` → `Features/{Domain}`, rename `Template` → `{Domain}`, then
-   `dotnet ef migrations add Add{Domain}`. It auto-registers, and the next boot applies the migration. A
-   model change with no migration **fails the boot** on purpose. (A dev-split project — SQLite only in
+1. **BE:** copy `NetForge.Server/Features/_Template` → `Features/{Domain}`, rename `Template` → `{Domain}`, then
+   `dotnet ef migrations add Add{Domain} --project NetForge.Server`. It auto-registers, and the next boot applies the
+   migration. Forget it and the next boot applies **nothing**: the log says "Database initialization (migrate + seed)
+   failed" and whatever needs the new table fails. (A dev-split project — SQLite only in
    Development — generates against its server provider: append `-- --Database:Provider sqlserver` or `postgres`.)
-2. **FE:** copy `client/src/pages/_template` → `pages/{domain}`, edit `meta.ts`, add a typed API module under
-   `client/src/lib/api/{domain}.ts`.
+2. **FE:** copy `netforge.client/src/pages/_template` → `src/pages/(app)/{domain}`, edit `meta.ts`, add a typed API
+   module under `src/lib/api/{domain}.ts` and the sidebar entry in `src/components/app/nav-config.ts`.
 3. **Permissions:** add constants in `{Domain}/Permissions.cs`, gate endpoints with `.RequirePermission(...)`,
    assign via `/admin/roles`.
 
 ## Extend, don't duplicate
 
-Reuse the platform you were scaffolded with. Add widgets to the **existing** dashboard via the widget registry
-(`client/src/widgets/`) — never a second dashboard or a parallel nav entry. Extend the existing nav, settings,
+Reuse the platform you were scaffolded with.
+Extend the existing nav, settings,
 data-grid, auth, and audit instead of building parallel versions. Turn on capabilities like multi-tenancy by
 **marking** an entity (`ITenantScoped`), not by re-implementing them.
 
 ## Conventions
 
 - **C#:** `PascalCase` types/members, `_camelCase` private fields, records for DTOs, manual mapping (no AutoMapper).
-- **TS:** `camelCase` vars/functions, `PascalCase` components; file names `kebab-case` except `PascalCase.tsx` components.
+- **TS:** `camelCase` vars/functions, `PascalCase` components; file names `kebab-case`, components too (`data-grid.tsx`).
 - **Permissions:** `feature.action` (lowercase, dot-separated; wildcards `feature.*`). One that acts on the
   whole app rather than one tenant's data (accounts, role definitions, app settings) gets `[HostPermission]`:
   with multi-tenancy on it applies only in the default tenant, so a customer tenant's Admin can't reach it.
@@ -68,8 +71,7 @@ focus, Escape/Enter). Build these into the components; if you can't cover all si
 ## Don't
 
 - ❌ MediatR/CQRS ceremony, AutoMapper, or a `Repository<T>` over EF — use `DbContext` directly.
-- ❌ `useEffect` for data fetching — use TanStack Query (React `useQuery`, Angular `injectQuery`).
-  Angular: don't reach for `resource`/`httpResource` either — no shared cache, no invalidation.
+- ❌ `useEffect` for data fetching — use TanStack Query (`useQuery`).
 - ❌ Inlining a cache key — use the slice's `*Keys` factory, so a detail key can't drift from the one
   its page reads (a mismatch fails silently).
 - ❌ Letting anything outlive the session. The query cache sits outside the component tree, so sign-in and

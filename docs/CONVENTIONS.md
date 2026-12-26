@@ -15,12 +15,11 @@ The one-screen reference. For *what to do* see [../CLAUDE.md](../CLAUDE.md); for
 | C# DTOs | `record` | `record ProductDto(int Id, …)` |
 | TS vars / functions | `camelCase` | `useDataGrid`, `pagedResult` |
 | TS components / types | `PascalCase` | `DataGrid`, `WidgetDefinition` |
-| TS file names | `kebab-case` | `use-data-grid.ts` |
-| React component files | `PascalCase.tsx` | `DataGrid.tsx` |
+| TS file names, components too | `kebab-case` | `use-data-grid.ts`, `data-grid.tsx` |
 | Folders (everywhere) | lowercase `kebab-case` | `src/pages/(app)/sales/` |
 | Permissions | `feature.action`, lowercase, dotted | `products.read`, `products.*` |
 | i18n keys | `feature.subkey.subsubkey` | `sales.products.title` |
-| Settings | `Feature.SettingName` | `Sales.TaxRate` |
+| Settings | `Feature.SettingName` | `Sales.DefaultCurrency` |
 
 ---
 
@@ -47,7 +46,7 @@ The path tree **is** the URL tree (generouted; `src/pages` is the required base)
 |---|---|
 | `index.tsx` | the screen (default export); optional same-file `Pending` / `Catch` exports = loading / error |
 | `_layout.tsx` | wraps a subtree |
-| `meta.ts` | `{ title, permissions }` |
+| `meta.ts` | `{ title, permissions }` — `permissions` is a note for readers, nothing checks it |
 | `(group)/` | organizes without affecting the URL |
 | `_anything` | **ignored by the router** (same convention as backend `_Template`) |
 
@@ -72,7 +71,7 @@ Auditing is **not** a filter: the EF `AuditInterceptor` records every write auto
 - **Errors** = RFC 7807 ProblemDetails, always. Throw a `DomainException` subclass — **never `throw new Exception(...)`**.
 - **Lists** = `PagedRequest` / `PagedResult<T>` + operator-suffix query (`?price=gte:10&status=in:a,b&sort=name:asc`). FE: `<DataGrid>` + `useDataGrid()`.
 - **Cross-cutting** = the `IEndpointFilter` pipeline (above), never per-handler wiring.
-- **Auth** = cookie scheme default (1-min `ValidationInterval`); Bearer behind a config flag (in-memory access token + httpOnly refresh cookie — **never `localStorage`**).
+- **Auth** = cookie (1-min `ValidationInterval`). There is no bearer mode: nothing reads `Auth:Scheme`. If you add tokens, **never** keep one in `localStorage`.
 
 ## On the wire
 
@@ -89,7 +88,7 @@ Auditing is **not** a filter: the EF `AuditInterceptor` records every write auto
 | A list screen | `useDataGrid({ endpoint })` + `<DataGrid>` (BE returns `PagedResult<T>`; grid state auto-persists to the URL) |
 | Multi-select column filter | `<FacetFilter>` from `@/components/data-grid` (emits the `in:` operator) |
 | A card/grid view for a list | pass `renderCard={(row) => …}` to `<DataGrid>` (adds a Table⇄Cards toggle, choice saved per `viewKey`) |
-| CSV / Excel / PDF export | `TabularExport` |
+| CSV / Excel / PDF export | `TabularExport` — a column returns the value itself, not a string made from it |
 | CSV / XLSX import | `TabularImport.ReadRows(stream, fileName)` |
 | Make a slice findable in ⌘K | implement `ISearchProvider` (set `Key`, register via `IServiceRegistrar`, scope with `SearchContext.Can(...)`) + a `Search.{Key}` toggle so admins can disable the lane |
 | Audit trail | `IAuditService` / the EF audit interceptor; read back with `<AuditTimeline entityType entityId>` |
@@ -97,7 +96,7 @@ Auditing is **not** a filter: the EF `AuditInterceptor` records every write auto
 | Outgoing webhook event | declare on a `*WebhookEvents` class → `IEventBus.PublishAsync("entity.event", payload)` |
 | Background job | `_jobs.Enqueue(...)` (one-off) or `[RecurringJob("cron", Id=…)]` on a `static` method |
 | DI bindings for a slice | `IServiceRegistrar` (reflection-discovered) |
-| Soft delete | add `ISoftDeletable` → global `!IsDeleted` filter; `IgnoreQueryFilters()` to reach deleted |
+| Soft delete | add `ISoftDeletable` → global `!IsDeleted` filter; `IgnoreQueryFilters([QueryFilters.SoftDelete])` to reach deleted |
 | Tenant scoping | add `ITenantScoped` → global `WHERE TenantId = current`; read via `ITenantContext.TenantId` |
 | Per-tenant role assignment | `ITenantRoleService` — **never** write `AspNetUserRoles` directly |
 | Platform-wide permission | `[HostPermission]` on the constant/class → applies only in the default tenant; `*` elsewhere = that tenant's permissions |

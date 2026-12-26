@@ -73,9 +73,9 @@ can immediately explore every screen, including **Administration** (`/admin`).
 ## 3. Configuration
 
 All settings live in `NetForge.Server/appsettings.json`, with `appsettings.Development.json` overriding
-for local runs and `appsettings.Production.json` (or **environment variables / user-secrets**) for
-deploys. Anything secret — passwords, client secrets, SMTP keys — belongs in environment variables or
-user-secrets in production, **never committed**.
+for local runs and `appsettings.Production.json` (or **environment variables**) for deploys. Anything
+secret — passwords, client secrets, SMTP keys — belongs in environment variables in production and in
+user-secrets while you develop (they're read in Development only), **never committed**.
 
 ### 3.1 All appsettings options
 
@@ -84,22 +84,23 @@ user-secrets in production, **never committed**.
 | `ConnectionStrings:Default` | SQLite `App_Data/netforge.db` | EF Core connection string. Must match `Database:Provider`. |
 | `Database:Provider` | `sqlite` | Active EF Core provider: `sqlite`, `postgres`, or `sqlserver`. See [§3.2](#32-database-providers). |
 | `App:ProductName` | `NetForge` | Branding shown in emails and the UI. |
-| `App:ClientUrl` | (empty) | Absolute URL of the SPA, used to build email links. Empty = infer from the request origin (correct when SPA + API share an origin). |
+| `App:ClientUrl` | (empty) | The app's public address, used for links in emails and to come back from an OAuth provider. Empty = the address each request came in on; outside Development the server then logs a warning at startup. **Set it in production.** |
 | `App:BrandColor` | scaffold brand | Accent colour for transactional emails (any CSS colour); neutral fallback if unusable. |
-| `Auth:Scheme` | `Cookie` | `Cookie` (default) or `Bearer`. See [§4.7](#47-cookie-vs-bearer-auth). |
+| `Auth:Scheme` | `Cookie` | Not read by the server: sign-in is always by cookie. See [§4.7](#47-cookie-sign-in). |
 | `Auth:RequireConfirmedEmail` | `true` | Require email confirmation before sign-in. |
 | `Auth:OAuth:{Google,Microsoft,GitHub}:{ClientId,ClientSecret}` | (empty) | OAuth credentials per provider. A provider with blank credentials is **hidden** automatically. |
-| `Seed:Admin:{Email,Password}` | dev: local defaults | Initial administrator, seeded idempotently on boot. **Required in production** — a known-default admin is never created on a non-Development deploy. Set via env vars / user-secrets. |
+| `Seed:Admin:{Email,Password}` | dev: local defaults | Initial administrator, seeded idempotently on boot. **Required in production** — a known-default admin is never created on a non-Development deploy. Set via env vars. |
 | `Seed:DemoData` | `false` | Seed the demo content outside Development (e.g. a public demo). Always on in Development. See [§3.4](#34-demo-data). |
 | `Email:FromName` | (empty) | Display name on the From header (falls back to the bare address). |
 | `Email:FromAddress` | (empty) | Sender address. Set this **and** `Email:Smtp:Host` to switch from console logging to real SMTP. |
 | `Email:Smtp:Host` | (empty) | SMTP relay host (e.g. `smtp-relay.brevo.com`). |
 | `Email:Smtp:Port` | `587` | SMTP port. |
-| `Email:Smtp:Username` / `:Password` | (empty) | SMTP credentials (keep the password in env vars / user-secrets). |
+| `Email:Smtp:Username` / `:Password` | (empty) | SMTP credentials (keep the password in env vars, or user-secrets in Development). |
 | `Email:Smtp:UseStartTls` | `true` | STARTTLS on a submission port (587). `false` = implicit TLS (465). |
 | `Tenancy:Mode` | `SingleTenant` | `MultiTenant` activates per-tenant resolution + the tenancy UI. |
 | `Tenancy:Resolution` | `UserClaim` | How a request names its tenant: `UserClaim`, `Host`, `Subdomain`, `Path`, or `Header` ([§8.11](#811-multi-tenancy-optional)). Validated at startup. |
 | `Tenancy:HostMap` | (empty) | Hostname → tenant id, for `Host` (and tried first by `Subdomain`). |
+| `Webhooks:AllowPrivateNetworks` | `false` | Whether webhooks may go to private, loopback and link-local addresses ([§8.9](#89-webhooks-outgoing)). `true` in Development, so a receiver on your own machine works. |
 | `ConnectionStrings:Hangfire` | follows the database | Background-job store. On Postgres / SQL Server, Hangfire shares the app database in its own schema (one backup, safe across app-pool recycles and multiple workers); on SQLite it uses `App_Data/hangfire.db`. Set this to put it elsewhere. |
 | `Serilog:*` | Information | Logging levels (standard Serilog config). |
 | `AllowedHosts` | `*` | Host filtering. |
@@ -122,20 +123,24 @@ the provider it was created for and exactly the features it was created with: `D
 `dotnet ef migrations add <Name> --project YourApp.Server`, applied on the next boot (or
 `dotnet ef database update`). Commit the migrations folder.
 
-**A forgotten migration stops the boot.** If an entity changed and no migration covers it, startup fails
-with EF Core's "pending changes" error rather than running against a schema that doesn't match;
-`dotnet ef migrations add <Name>` then shows what changed. Since the shipped migration matches the model
+**After a forgotten migration, nothing is applied.** If an entity changed and no migration covers it, EF Core
+refuses to migrate. The app still starts, logs "Database initialization (migrate + seed) failed" with EF's
+"pending changes" error, and whatever needs the new schema fails (on an empty database that is everything,
+and `/health/ready` answers 503). `dotnet ef migrations add <Name>` fixes it and shows what changed. Since the shipped migration matches the model
 exactly, your first migration holds only your own change.
 
 **Schemas (Postgres / SQL Server).** The app's tables sit in the default schema (`dbo` / `public`) and
 background jobs keep their own `hangfire` schema, so hand-written SQL needs no prefix. For a schema of the
 app's own, see RECIPES #24.
 
-**Switching provider later.** A provider the project has no migrations for still runs — the schema is
-built from the model on first boot, with a warning — but that schema can't evolve. Add migrations for the
-new provider (delete the old provider's set, drop the database, `dotnet ef migrations add InitialCreate`)
-before relying on it. Moving a SQLite project to a server DB also needs that provider's EF package
-(`Npgsql.EntityFrameworkCore.PostgreSQL` or `Microsoft.EntityFrameworkCore.SqlServer`).
+**Switching provider later.** The project has code for the provider it was created with, plus SQLite, so
+changing `Database:Provider` alone isn't enough: any other value falls back to SQLite. Add the new provider's
+EF package (`Npgsql.EntityFrameworkCore.PostgreSQL` or `Microsoft.EntityFrameworkCore.SqlServer`) and its case
+in the `Database:Provider` switch in `Program.cs`, do the same for the job store in
+`Platform/DependencyInjection.cs` if there are background jobs, and replace the migrations. Every step, with
+the code, is in the [online documentation](https://docs.netforge.ebenmonney.com/), under **Databases**. A provider
+with code but no migrations does run — the schema is built from the model on first boot, with a warning —
+but that schema can't evolve.
 
 **Projects scaffolded before per-provider migrations** shipped SQLite's set and built server schemas with
 `EnsureCreated`, which can't add a column. Move one over once, while it has no data you need: drop the
@@ -170,8 +175,8 @@ log** — watch the `dotnet run` output to grab links during local testing.
 
 Set `Email:FromAddress` **and** `Email:Smtp:Host` to send for real over SMTP (MailKit). Works with any
 relay — **Brevo** (`smtp-relay.brevo.com:587`, STARTTLS), SendGrid, Mailgun, Gmail, or your own server.
-Keep the SMTP password in environment variables / user-secrets. All emails share one branded, table-based
-template (the accent comes from `App:BrandColor`).
+Keep the SMTP password in environment variables, or user-secrets while you develop. Account and invitation
+emails share one branded, table-based template (the accent comes from `App:BrandColor`).
 
 ### 3.4 Demo data
 
@@ -206,7 +211,9 @@ site's factory reset) to seed again.
 - Set `Seed:Admin:Email` + `Seed:Admin:Password` (**required** — no admin is seeded otherwise).
 - Set `Database:Provider` + `ConnectionStrings:Default` for your database.
 - Configure `Email:*` so confirmation / reset emails actually send.
-- Set `App:ClientUrl` if the SPA and API are on different origins.
+- Set `App:ClientUrl` to the app's public address. Links in emails start with it.
+- If webhooks go to receivers on your own network, or this server reaches the internet through a proxy there,
+  set `Webhooks:AllowPrivateNetworks` to `true`.
 - Provide OAuth credentials for any providers you want visible.
 
 
@@ -248,19 +255,26 @@ disable 2FA or regenerate recovery codes at any time.
 Every sign-in records a session (device, browser/OS, IP, last-seen). **Profile → Active sessions**
 lists them and lets you **sign out a single device** or **sign out all others**. Revocation is
 near-instant: the cookie is re-validated on a 1-minute interval, so a killed session stops working
-within ~1 minute — without disturbing your other devices.
+within ~1 minute — without disturbing your other devices. A session ends by itself after 14 days without use, or
+one day if **Remember me** was off.
 
 ### 4.6 OAuth sign-in & account linking
 Google, Microsoft, and GitHub are supported and **config-gated**: a provider only appears (button on
 the login page, entry in Profile) if its client id/secret are set. Signing in with a provider
-auto-provisions a confirmed account; **Profile → Connected accounts** links/unlinks providers (with a
-guard against unlinking your only way back in).
+auto-provisions an account, confirmed already except through Microsoft; **Profile → Connected accounts** links/unlinks providers (with a
+guard against unlinking your only way back in). If an account with that address exists, the provider is
+linked to it. Where that account never confirmed its address, it starts afresh: the password, two-factor and
+other linked providers set up before are removed, and the address counts as confirmed. Microsoft doesn't prove
+the address belongs to the person, so there a new account confirms it by email, and somebody with an account is
+asked to sign in with their password and link Microsoft instead. The same goes for any provider you add yourself,
+until you name it in `ProvesAddress` (`Features/Auth/OAuthEndpoints.cs`).
+A locked account stays locked, whichever way you sign in.
 
-### 4.7 Cookie vs Bearer auth
-The default is a hardened **cookie** scheme (HttpOnly, `SameSite=Strict`, `Secure`, API endpoints
-return `401/403` rather than redirecting). A **Bearer** scheme is registered and activated by flipping
-`Auth:Scheme=Bearer` — in which case the access token is held **in memory** by the client and the
-refresh token is an HttpOnly cookie. Tokens are never placed in `localStorage`/`sessionStorage`.
+### 4.7 Cookie sign-in
+Sign-in is a hardened **cookie** (HttpOnly, `SameSite=Lax`, `Secure`; API endpoints return `401/403`
+rather than redirecting). There is no bearer mode to switch on: nothing reads `Auth:Scheme`, and no
+endpoint issues a token. For a caller that isn't a browser, add the token endpoints yourself, and never
+keep a token in `localStorage`/`sessionStorage`.
 
 ---
 
@@ -397,7 +411,8 @@ per-column show/hide, **multi-select filters** (pick several values at once), pa
 device). The current page, sort, search, and filters live in the **URL**, so a list is **bookmarkable
 and shareable** — copy the link and it reopens to exactly the same view. On a phone the table folds into
 cards. Each list also has an **Export** menu — download the current view (filters and sort included) as
-**CSV, Excel, or PDF**. The Users admin screen (Administration → Users) shows all of this.
+**CSV, Excel, or PDF**. Text that a spreadsheet would run as a formula (it starts with `=`, `+`, `-` or `@`) stays
+text: in a CSV it gets a leading apostrophe, which importing the file takes off again. The Users admin screen (Administration → Users) shows all of this.
 
 **Card view:** lists with a strong visual (e.g. **Products**) offer a **Table ⇄ Cards** toggle in the
 toolbar — switch to an image-forward card grid; your choice is remembered per device.
@@ -408,7 +423,8 @@ center-cropped to a square and optimized on the server before it's stored.
 **For developers:** lists are `useDataGrid({ endpoint })` + `<DataGrid columns={…} />` against any
 endpoint returning `PagedResult<T>`; forms use `<Field>` + `useSubmitForm` (validation, success toast,
 and server error mapping handled for you); file uploads use `<FileUpload>` or `uploadFile`; exports use
-the generic `TabularExport`. Designed loading/empty/error states are shared primitives.
+the generic `TabularExport`. Uploaded images open in the browser; every other type, SVG included, is served as a
+download (an `<img>` still shows it). Designed loading/empty/error states are shared primitives.
 
 ### 8.7 Audit log & entity history
 Every create, update, and delete — plus security events like sign-in/out — is recorded automatically.
@@ -416,7 +432,7 @@ Admins with the **`audit.read`** permission get an **Audit log** under Administr
 filter by **who** (the actor), **category, action, or entity type** and a **date range**, search, and sort. Click any entry
 to open a **detail panel** showing who did what and when (with IP and trace id tucked away), and a
 **field-level before/after diff** — old values struck through in red, new values in green. Sensitive
-fields (passwords, security stamps) are redacted at capture, never stored.
+fields (passwords, security stamps, two-factor keys and recovery codes) are redacted at capture, never stored.
 
 Every record also has a **history timeline** at **`/audit/entity/{type}/{id}`**, deep-linked from the
 log's detail panel — a chronological feed of everything that happened to that one record. (This same
@@ -475,6 +491,10 @@ exact signed payload — expand a row to inspect the request body and response. 
 **retried automatically** on a backoff schedule (5s → 30s → 5m → 1h → 6h) before giving up; you can also
 **resend** any delivery or fire a **test ping** to confirm the endpoint is reachable and verifying
 signatures. The log refreshes live while attempts are in flight.
+
+Webhooks go to **public addresses only**. A delivery to a private, loopback or link-local address fails, and its
+log entry says so. If your receivers are on your own network, set `Webhooks:AllowPrivateNetworks` to `true`
+(Development already does).
 
 **Verifying a delivery:** each request carries `X-NetForge-Event`, `X-NetForge-Delivery`,
 `X-NetForge-Timestamp`, and `X-NetForge-Signature: sha256=<hex>` — an HMAC-SHA256 of the raw body using
@@ -536,7 +556,9 @@ Once on:
 - **Tenant catalog** — `/admin/tenants` (host admins, `tenants.*`) lists, creates, and edits tenants;
   each has a name, status (Active/Suspended), **brand colour**, and logo. Those three white-label the shell
   for whoever is in that tenant — including the default one, which is your own product identity, so editing
-  it rebrands the app itself. The default tenant can't be deleted.
+  it rebrands the app itself. The default tenant can't be deleted. **Suspending** a tenant closes it to its
+  members within a minute: they continue in the default tenant with the roles they have there (perhaps none),
+  can switch to another of their tenants, and are back when the suspension is lifted.
 - **Per-tenant roles** — a user's roles are scoped to a tenant. The same person can be Admin in one tenant
   and a read-only member in another; their permissions re-project the moment they switch. Role *definitions*
   (in `/admin/roles`) are shared; the *assignment* is per-tenant, managed on each tenant's detail page.
@@ -557,8 +579,8 @@ Once on:
   with its own role: **people with an email at these domains** (e.g. `ucc.edu.gh`) and **anyone**. Joining
   happens when the new account's email is confirmed, which is what proves the address; a domain match wins
   over the open rule. It applies to sign-ups on the tenant's own address, so it needs `Host`, `Subdomain`,
-  `Path` or `Header` resolution. An OAuth sign-up can join only through the open rule (providers don't all
-  prove the email is the user's), and a role that grants every permission can never be given this way.
+  `Path` or `Header` resolution. A Google or GitHub sign-up can join only through the open
+  rule; a Microsoft one confirms its address first, so it joins like any other. A role that grants every permission can never be given this way.
 - **Isolation** — every tenant-scoped record carries a `TenantId` and is filtered automatically, so one
   tenant never sees another's data. The active tenant always derives from the signed-in user, so a forged
   subdomain or header can't reach a tenant you don't belong to.

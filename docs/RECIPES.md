@@ -162,7 +162,7 @@ public sealed class ProjectEndpoints : IFeatureEndpoints
 Finally, add the migration:
 
 ```bash
-dotnet ef migrations add AddProjects --project NetForge.Server
+dotnet ef migrations add AddProjects --project NetForge.Server   # needs the tool: dotnet tool install --global dotnet-ef --version "10.*"
 ```
 
 The slice is now live — **you never touched `Program.cs`.** `MapAllFeatures()` found it by reflection. Assign the new permissions to a role at `/admin/roles`. (For the frontend, hand-author the typed API module — see recipe 2.)
@@ -182,7 +182,7 @@ cp -r netforge.client/src/pages/_template "netforge.client/src/pages/(app)/proje
 A screen folder holds:
 
 - **`index.tsx`** — the screen, default export. Optional same-file `Pending` (loading) and `Catch` (error) exports.
-- **`meta.ts`** — `{ title, permissions }`. The shell reads `permissions` to gate the route + nav.
+- **`meta.ts`** — `{ title, permissions }`. `permissions` is a note for readers; nothing checks it. Gate the page with `usePermission(…)`, and give its entry in `src/components/app/nav-config.ts` the same permission.
 - **`_layout.tsx`** — optional; wraps this subtree.
 
 ```ts
@@ -219,7 +219,7 @@ export default function ProjectsPage() {
   return (
     <>
       <PageHeader title="Projects" />
-      <DataGrid grid={grid} columns={columns} />
+      <DataGrid grid={grid} columns={columns} getRowId={(p) => String(p.id)} />
     </>
   );
 }
@@ -328,7 +328,7 @@ Register a definition (anywhere that runs at startup — typically a slice's `IS
 SettingDefinitions.Register(
     key: "Projects.DefaultColor",
     type: typeof(string),
-    scopes: [SettingScope.User, SettingScope.Tenant],
+    scopes: [SettingScope.App, SettingScope.Tenant],
     defaultValue: "#6366f1",
     category: "Projects");
 ```
@@ -339,7 +339,13 @@ Read it anywhere via the injected `ISettingService`:
 var color = await _settings.GetAsync<string>("Projects.DefaultColor");
 ```
 
-The admin settings UI and the profile UI re-render automatically from the registry — no UI code to write. Tenant-scoped settings key off `ITenantContext` for free.
+The settings page at `/admin/settings` shows every setting that has the `App` scope: no UI code to write. It saves **App** values only. For a value per tenant or per user, save it from your own endpoint and name whose it is, or nobody ever reads it:
+
+```csharp
+await _settings.SetAsync("Projects.DefaultColor", "#0ea5e9", SettingScope.Tenant, tenant.TenantId, ct);
+```
+
+Reading needs nothing extra: `GetAsync` looks for the user's value, then the tenant's, then the app's, then the default.
 
 ---
 
@@ -502,14 +508,14 @@ public class Project : ISoftDeletable
 }
 ```
 
-A global `!IsDeleted` query filter is applied automatically. To reach deleted rows (e.g. a "Deleted" facet or a restore endpoint), use `IgnoreQueryFilters()`:
+A global `!IsDeleted` query filter is applied automatically. To reach deleted rows (e.g. a "Deleted" facet or a restore endpoint), switch off that filter by name:
 
 ```csharp
-var deleted = await db.Set<Project>().IgnoreQueryFilters()
+var deleted = await db.Set<Project>().IgnoreQueryFilters([QueryFilters.SoftDelete])
     .Where(p => p.IsDeleted).ToListAsync(ct);
 ```
 
-> ⚠️ Don't combine `ISoftDeletable` and `ITenantScoped` on one entity — the second `HasQueryFilter` replaces the first. Write a single combined filter if you need both.
+> ⚠️ An entity can be both `ISoftDeletable` and `ITenantScoped`: the filters are named, so each works on its own. That's why a bare `IgnoreQueryFilters()` is dangerous here — it drops the tenant filter too, and returns every tenant's rows.
 
 ---
 
@@ -552,14 +558,14 @@ A global `WHERE TenantId = current` filter applies automatically; the tenant com
 
 ## 14. Store money
 
-Use `decimal` with the cents converter so values sort and range-filter in SQLite (which can't order over a real/decimal text column reliably):
+Use `decimal` and say how many digits it can have:
 
 ```csharp
 // EfConfig
-b.Property(x => x.Price).HasConversion(SqliteValueConverters.DecimalToCents);
+b.Property(x => x.Price).HasPrecision(18, 2);
 ```
 
-It's stored as INTEGER cents. Sum aggregates in memory as `decimal` (the dashboard does this).
+PostgreSQL and SQL Server use the precision for the column. On SQLite, `AppDbContext` stores every `decimal` as INTEGER cents by itself, so values sort, compare and `Sum` correctly there and keep two decimals. Don't calculate inside a query (`p.Price * 2` works on the cents): load the values first.
 
 ---
 
@@ -568,19 +574,31 @@ It's stored as INTEGER cents. Sum aggregates in memory as `decimal` (the dashboa
 **Export** — `TabularExport` turns any row set into CSV/Excel/PDF. Wire a `/export` endpoint and point the DataGrid export menu at it:
 
 ```csharp
-group.MapGet("/export", (AppDbContext db, string format, CancellationToken ct) =>
-    TabularExport.Create(rows, format, columns));
+group.MapGet("/export", async (PagedRequest request, string? format, AppDbContext db, CancellationToken ct) =>
+{
+    var page = await db.Set<Project>().AsNoTracking()
+        .ToPagedResultAsync(request with { Page = 1, PageSize = 5000 }, Spec(), p => p, ct);   // the list's own filters
+    ExportColumn<Project>[] columns = [new("Name", p => p.Name), new("Created", p => p.CreatedAt)];
+
+    var file = TabularExport.Generate(TabularExport.ParseFormat(format), "projects", columns, page.Items);
+    return Results.File(file.Bytes, file.ContentType, file.FileName);
+}).RequirePermission(ProjectPermissions.Read);
 ```
 
 **Import** — `TabularImport.ReadRows(stream, fileName)` parses an uploaded CSV/XLSX into header-keyed rows. Validate per-row, dedup on a natural key, and return an `ImportResult` with per-row errors:
 
 ```csharp
-var rows = TabularImport.ReadRows(file.OpenReadStream(), file.FileName);
-foreach (var (row, i) in rows.Select((r, i) => (r, i)))
+var errors = new List<ImportError>();
+var toAdd = new List<Project>();
+foreach (var row in TabularImport.ReadRows(stream, file.FileName))
 {
-    if (string.IsNullOrWhiteSpace(row["Name"])) { result.AddError(i, "Name is required."); continue; }
-    // ...upsert, dedup by SKU/email
+    var name = row.Get("Name", "Project name");   // takes several headings, ignores case and spaces
+    if (name is null) { errors.Add(new ImportError(row.Number, "Name is required.")); continue; }
+    // ...dedup by name, then:
+    toAdd.Add(new Project { Name = name, CreatedAt = DateTimeOffset.UtcNow });
 }
+// ...save, then:
+return Results.Ok(new ImportResult(toAdd.Count, errors.Count, errors));
 ```
 
 ---
@@ -616,7 +634,7 @@ Reading, posting, and the `@mention` people lookup then all need `projects.read`
 
 ## 17. Add a language
 
-1. Drop `src/locales/{lang}.json` (FE) and `Resources/{lang}.json` (BE).
+1. Copy `src/locales/en.json` to `src/locales/{lang}.json` and translate the values.
 2. In `src/i18n.config.ts`: import the JSON into `resources` and add a `LANGUAGES` entry `{ code, name (autonym), dir }`.
 
 `supportedLngs` is derived from `LANGUAGES`. Set `dir: 'rtl'` for RTL scripts — the shell mirrors automatically via logical properties, so there's no separate RTL list to maintain. (This is why the codebase bans `ml-/mr-/pl-/pr-` in favour of `ms-/me-/ps-/pe-`.)

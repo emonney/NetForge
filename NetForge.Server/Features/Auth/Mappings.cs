@@ -27,7 +27,8 @@ internal static class AuthMappings
     public static async Task<AuthUserDto> ToAuthDtoAsync(
         this AppUser user, ITenantRoleService tenantRoles, PermissionResolver permissions)
     {
-        var roles = (await tenantRoles.RoleNamesAsync(user.Id, user.TenantId)).ToArray();
-        return user.ToAuthDto(roles, await permissions.ForRolesAsync(roles, user.TenantId));
+        var tenantId = await tenantRoles.ActiveTenantIdAsync(user); // the tenant the principal is built for
+        var roles = (await tenantRoles.RoleNamesAsync(user.Id, tenantId)).ToArray();
+        return user.ToAuthDto(roles, await permissions.ForRolesAsync(roles, tenantId));
     }
 }

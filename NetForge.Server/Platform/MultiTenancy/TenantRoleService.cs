@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using NetForge.Server.Data;
 
 namespace NetForge.Server.Platform.MultiTenancy;
@@ -11,6 +12,14 @@ namespace NetForge.Server.Platform.MultiTenancy;
 /// </summary>
 public interface ITenantRoleService
 {
+    /// <summary>
+    /// The tenant the user works in right now: their <see cref="AppUser.TenantId">chosen one</see> while it is
+    /// active, the default one otherwise (and always, in single-tenant mode). The choice itself is left alone, so
+    /// lifting a suspension takes everyone back to where they were. Ask this instead of reading
+    /// <c>user.TenantId</c> whenever the answer decides what somebody may see or do.
+    /// </summary>
+    Task<string> ActiveTenantIdAsync(AppUser user, CancellationToken ct = default);
+
     /// <summary>Distinct role names the user holds in the tenant (joined to the global role catalog).</summary>
     Task<IReadOnlyList<string>> RoleNamesAsync(string userId, string tenantId, CancellationToken ct = default);
 
@@ -36,9 +45,20 @@ public interface ITenantRoleService
     Task RemoveRoleEverywhereAsync(string roleId, CancellationToken ct = default);
 }
 
-public sealed class TenantRoleService(AppDbContext db) : ITenantRoleService
+public sealed class TenantRoleService(AppDbContext db, IOptions<TenancyOptions> tenancy) : ITenantRoleService
 {
     private DbSet<TenantUserRole> Assignments => db.Set<TenantUserRole>();
+
+    public async Task<string> ActiveTenantIdAsync(AppUser user, CancellationToken ct = default)
+    {
+        // The host's tenant is where a suspension is lifted, so it's never looked up: nobody can be shut out of it.
+        if (tenancy.Value.IsHostTenant(user.TenantId)) return TenancyOptions.DefaultTenant;
+
+        return await db.Set<Tenant>()
+            .Where(t => t.Id == user.TenantId && t.Status == TenantStatus.Active)
+            .Select(t => t.Id)
+            .FirstOrDefaultAsync(ct) ?? TenancyOptions.DefaultTenant;
+    }
 
     public async Task<IReadOnlyList<string>> RoleNamesAsync(string userId, string tenantId, CancellationToken ct = default) =>
         await Assignments

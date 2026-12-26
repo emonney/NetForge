@@ -459,11 +459,11 @@
   "promo": {
     "ribbon": {
       "lead": "Diese Demo ist der NetForge-Starter selbst.",
-      "detail": "Konfigurieren, herunterladen, überall hosten — der KI-Builder ist optional."
+      "detail": "Konfigurieren, herunterladen, überall hosten."
     },
     "banner": {
       "title": "Das ist der NetForge-Starter — und er gehört Ihnen.",
-      "body": "Wählen Sie die gewünschten Funktionen und laden Sie eine gewöhnliche ASP.NET Core- und React-Anwendung mit der Datenbank Ihrer Wahl herunter — hosten Sie sie, wo Sie möchten. Ganz ohne KI.",
+      "body": "Wählen Sie die gewünschten Funktionen und laden Sie eine gewöhnliche ASP.NET Core- und React-Anwendung mit der Datenbank Ihrer Wahl herunter — hosten Sie sie, wo Sie möchten.",
       "aiLead": "Lieber Ihre App einfach beschreiben?",
       "aiBody": "Die NetForge-KI baut auf genau diesem Starter auf und ist auf den Stack abgestimmt — und ein echter Entwickler hilft Ihnen, wann immer Sie es brauchen, ohne Aufpreis."
     },
@@ -474,7 +474,7 @@
     "dismiss": "Diesen Hinweis ausblenden",
     "tour": {
       "title": "Machen Sie ihn zu Ihrem",
-      "desc": "Alles, was Sie gerade gesehen haben, steckt im NetForge-Starter — konfigurieren, herunterladen, fertig: eine gewöhnliche ASP.NET Core- und React-Anwendung mit der Datenbank Ihrer Wahl. Die NetForge-KI ist eine optionale Abkürzung auf demselben Starter: Passen Sie die Vorlage damit vor dem Download an oder lassen Sie Ihre gesamte App von einer KI erstellen (und sogar hosten), die genau diesen Stack kennt."
+      "desc": "Alles, was Sie gerade gesehen haben, steckt im NetForge-Starter — konfigurieren, herunterladen, fertig: eine gewöhnliche ASP.NET Core- und React-Anwendung mit der Datenbank Ihrer Wahl."
     }
   },
   "profile": {
@@ -1124,6 +1124,9 @@
       "no_email": "Wir konnten von diesem Anbieter keine E-Mail auslesen.",
       "create_failed": "Wir konnten dein Konto über diesen Anbieter nicht erstellen.",
       "link_failed": "Dieses Konto ist bereits mit einem anderen Benutzer verknüpft.",
+      "locked": "Dieses Konto ist vorübergehend gesperrt. Versuche es später erneut.",
+      "confirm_first": "Bestätige deine E-Mail-Adresse, bevor du dich so anmeldest. Den Link findest du in deinem Postfach.",
+      "link_first": "Ein Konto mit dieser Adresse gibt es bereits. Melde dich zuerst mit deinem Passwort an und verbinde diesen Anbieter dann in deinem Profil.",
       "generic": "Anmeldung fehlgeschlagen. Bitte versuche es erneut."
     },
     "oauth": {

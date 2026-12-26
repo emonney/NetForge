@@ -9,7 +9,7 @@ namespace NetForge.Server.Platform.MultiTenancy;
 /// <summary>
 /// Projects the signed-in principal with <em>tenant-scoped</em> authorization. Unlike Identity's default
 /// factory (which unions the claims of a user's global roles), this adds the role + permission claims of
-/// the roles the user holds in their <see cref="AppUser.TenantId">active tenant</see>, plus a
+/// the roles the user holds in their <see cref="ITenantRoleService.ActiveTenantIdAsync">active tenant</see>, plus a
 /// <see cref="TenantClaims.ClaimType">tenant</see> claim — narrowed outside the host's tenant, so Admin held
 /// in a customer's tenant administers that tenant only (see <see cref="PermissionResolver"/>). It re-runs on
 /// every security-stamp refresh and on <c>RefreshSignInAsync</c> (the tenant switcher), so switching tenants
@@ -20,20 +20,17 @@ public sealed class AppUserClaimsPrincipalFactory(
     UserManager<AppUser> userManager,
     PermissionResolver permissionResolver,
     ITenantRoleService tenantRoles,
-    IOptions<TenancyOptions> tenancy,
     IOptions<IdentityOptions> options)
     : UserClaimsPrincipalFactory<AppUser>(userManager, options)
 {
-    private readonly TenancyOptions _tenancy = tenancy.Value;
-
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(AppUser user)
     {
         // Base adds the id/name/email/security-stamp claims but no roles (single-arg factory).
         var identity = await base.GenerateClaimsAsync(user);
 
-        // Single-tenant mode pins everything to the default tenant, ignoring any stale active-tenant
-        // column, so data isolation and permissions can't drift apart when tenancy is off.
-        var tenantId = _tenancy.Mode == TenancyMode.MultiTenant ? user.TenantId : TenancyOptions.DefaultTenant;
+        // Never user.TenantId itself: that tenant may have been suspended since, and in single-tenant mode the
+        // column can be stale. Data isolation and permissions both follow this claim, so they can't drift apart.
+        var tenantId = await tenantRoles.ActiveTenantIdAsync(user);
         identity.AddClaim(new Claim(TenantClaims.ClaimType, tenantId));
 
         var roleNames = await tenantRoles.RoleNamesAsync(user.Id, tenantId);

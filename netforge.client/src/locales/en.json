@@ -459,11 +459,11 @@
   "promo": {
     "ribbon": {
       "lead": "This demo is the NetForge starter itself.",
-      "detail": "Configure it, download it, host it anywhere — the AI builder is optional."
+      "detail": "Configure it, download it, host it anywhere."
     },
     "banner": {
       "title": "This is the NetForge starter — and it's yours to own.",
-      "body": "Pick the features you want and download a standard ASP.NET Core + React app on the database you choose, then host it anywhere. No AI required.",
+      "body": "Pick the features you want and download a standard ASP.NET Core + React app on the database you choose, then host it anywhere.",
       "aiLead": "Prefer to describe your app instead?",
       "aiBody": "NetForge AI builds on this very starter, tuned for the stack — and a real developer is there to help whenever you need it, at no extra cost."
     },
@@ -474,7 +474,7 @@
     "dismiss": "Hide this message",
     "tour": {
       "title": "Make it yours",
-      "desc": "Everything you just toured ships in the NetForge starter — configure it, download it, and it's a standard ASP.NET Core + React app on the database you pick. NetForge AI is an optional shortcut on the same starter: use it to tailor the template before you download, or to build (and even host) your whole app with an AI tuned for this exact stack."
+      "desc": "Everything you just toured ships in the NetForge starter — configure it, download it, and it's a standard ASP.NET Core + React app on the database you pick."
     }
   },
   "profile": {
@@ -1124,6 +1124,9 @@
       "no_email": "We couldn't read an email from that provider.",
       "create_failed": "We couldn't create your account from that provider.",
       "link_failed": "That account is already linked to a different user.",
+      "locked": "This account is temporarily locked. Try again later.",
+      "confirm_first": "Confirm your email address before signing in this way. The link is in your inbox.",
+      "link_first": "An account with that address already exists. Sign in to it with your password first, then connect this provider in your profile.",
       "generic": "Sign-in failed. Please try again."
     },
     "oauth": {

@@ -5,7 +5,7 @@ namespace NetForge.Server.Features.Auth;
 internal static class AuthUrls
 {
     /// <summary>SPA origin for links/redirects: configured App:ClientUrl, else the request origin
-    /// (correct in production where SPA + API share an origin).</summary>
+    /// (correct where SPA + API share an origin and AllowedHosts names it; Program.cs warns when it's unset).</summary>
     public static string ClientBaseUrl(HttpContext http, AppOptions options) =>
         (string.IsNullOrWhiteSpace(options.ClientUrl)
             ? $"{http.Request.Scheme}://{http.Request.Host}"

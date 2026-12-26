@@ -459,11 +459,11 @@
   "promo": {
     "ribbon": {
       "lead": "Cette démo est le starter NetForge lui-même.",
-      "detail": "Configurez-le, téléchargez-le, hébergez-le où vous voulez — l'IA est facultative."
+      "detail": "Configurez-le, téléchargez-le, hébergez-le où vous voulez."
     },
     "banner": {
       "title": "Voici le starter NetForge — et il est à vous.",
-      "body": "Choisissez les fonctionnalités qui vous intéressent et téléchargez une application ASP.NET Core + React standard, avec la base de données de votre choix, à héberger où bon vous semble. Sans IA.",
+      "body": "Choisissez les fonctionnalités qui vous intéressent et téléchargez une application ASP.NET Core + React standard, avec la base de données de votre choix, à héberger où bon vous semble.",
       "aiLead": "Vous préférez décrire votre application ?",
       "aiBody": "L'IA NetForge s'appuie sur ce même starter, optimisée pour la stack — et un vrai développeur vous accompagne dès que vous en avez besoin, sans supplément."
     },
@@ -474,7 +474,7 @@
     "dismiss": "Masquer ce message",
     "tour": {
       "title": "Faites-en le vôtre",
-      "desc": "Tout ce que vous venez de parcourir est fourni avec le starter NetForge : configurez-le, téléchargez-le, et vous obtenez une application ASP.NET Core + React standard, sur la base de données de votre choix. L'IA NetForge est un raccourci facultatif sur ce même starter : utilisez-la pour adapter le modèle avant de le télécharger, ou pour construire (et même héberger) toute votre application avec une IA calibrée pour cette stack."
+      "desc": "Tout ce que vous venez de parcourir est fourni avec le starter NetForge : configurez-le, téléchargez-le, et vous obtenez une application ASP.NET Core + React standard, sur la base de données de votre choix."
     }
   },
   "profile": {
@@ -1124,6 +1124,9 @@
       "no_email": "Nous n'avons pas pu lire d'e-mail auprès de ce fournisseur.",
       "create_failed": "Nous n'avons pas pu créer votre compte depuis ce fournisseur.",
       "link_failed": "Ce compte est déjà lié à un autre utilisateur.",
+      "locked": "Ce compte est temporairement verrouillé. Réessayez plus tard.",
+      "confirm_first": "Confirmez votre adresse e-mail avant de vous connecter de cette façon. Le lien est dans votre boîte de réception.",
+      "link_first": "Un compte avec cette adresse existe déjà. Connectez-vous d'abord avec votre mot de passe, puis associez ce fournisseur dans votre profil.",
       "generic": "Échec de la connexion. Veuillez réessayer."
     },
     "oauth": {

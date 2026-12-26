@@ -39,7 +39,10 @@ public static class IdentitySetup
 
         // Fast revocation: re-check the security stamp every minute, so killing a session or
         // rotating the stamp invalidates live cookies within a minute (see §6.1).
-        services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+        services.Configure<SecurityStampValidatorOptions>(o =>
+        {
+            o.ValidationInterval = TimeSpan.FromMinutes(1);
+        });
 
         // The app is an API + SPA, not server-rendered MVC: never 302 to "/Account/Login".
         services.ConfigureApplicationCookie(options =>

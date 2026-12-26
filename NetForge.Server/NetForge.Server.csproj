@@ -59,8 +59,8 @@
   <ItemGroup>
     <!-- Both clients have an .esproj so they show in the solution, but only React is referenced here
          (a build-order dependency, ReferenceOutputAssembly=false). The Angular client is launched by
-         SpaProxy via SpaRoot and isn't referenced — publishing its localized build is a documented
-         follow-up (ANGULAR_PLAN.md); wiring the reference before then would break `dotnet publish`. -->
+         SpaProxy via SpaRoot and isn't referenced, so a build doesn't install its npm packages. Publishing
+         it is the PublishAngularClient target below. -->
     <ProjectReference Include="..\netforge.client\netforge.client.esproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
