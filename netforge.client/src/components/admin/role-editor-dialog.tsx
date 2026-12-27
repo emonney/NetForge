@@ -5,6 +5,8 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { rolesApi, type PermissionGroup, type Role } from '@/lib/api/admin';
+import { useAuth } from '@/hooks/use-auth';
+import { hasPermission } from '@/lib/permissions';
 import { isApiError } from '@/lib/problem';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -63,7 +65,12 @@ function RoleEditorForm({ role, catalog, onClose }: { role: Role | null; catalog
 
   const [name, setName] = useState(role?.name ?? '');
   const [nameError, setNameError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(() => expand(role?.permissions ?? [], allNames));
+  const [initial] = useState(() => expand(role?.permissions ?? [], allNames));
+  const [selected, setSelected] = useState(initial);
+
+  // Nobody puts a permission in a role that they don't have themselves; one it already has can stay.
+  const own = useAuth().user?.permissions ?? [];
+  const blocked = (permission: string) => !initial.has(permission) && !hasPermission(own, permission);
 
   const save = useMutation({
     mutationFn: (body: { name: string; permissions: string[] }) =>
@@ -90,12 +97,14 @@ function RoleEditorForm({ role, catalog, onClose }: { role: Role | null; catalog
       return next;
     });
 
-  const toggleGroup = (group: PermissionGroup, on: boolean) =>
+  // Off only once everything that can be on is: with a blocked one in it, the group is never fully checked.
+  const toggleGroup = (names: string[]) =>
     setSelected((prev) => {
       const next = new Set(prev);
-      for (const p of group.permissions) {
-        if (on) next.add(p.name);
-        else next.delete(p.name);
+      const on = names.some((n) => !prev.has(n));
+      for (const n of names) {
+        if (on) next.add(n);
+        else next.delete(n);
       }
       return next;
     });
@@ -133,16 +142,20 @@ function RoleEditorForm({ role, catalog, onClose }: { role: Role | null; catalog
 
         <fieldset className="grid gap-4">
           <legend className="text-sm font-medium">{t('nav.permissions')}</legend>
+          {allNames.some(blocked) && <p className="text-muted-foreground text-xs">{t('roles.cantAddHint')}</p>}
           {catalog.map((group) => {
             const groupNames = group.permissions.map((p) => p.name);
             const allOn = groupNames.every((n) => selected.has(n));
             const someOn = !allOn && groupNames.some((n) => selected.has(n));
+            const free = groupNames.filter((n) => !blocked(n));
             return (
               <div key={group.name} className="rounded-lg border">
-                <label className="hover:bg-muted/40 flex cursor-pointer items-center gap-2 border-b px-3 py-2">
+                <label className="hover:bg-muted/40 flex cursor-pointer items-center gap-2 border-b px-3 py-2 has-disabled:cursor-not-allowed has-disabled:opacity-60">
                   <Checkbox
                     checked={allOn ? true : someOn ? 'indeterminate' : false}
-                    onCheckedChange={(v) => toggleGroup(group, v === true)}
+                    disabled={free.length === 0}
+                    onCheckedChange={() => toggleGroup(free)}
+                    className="disabled:opacity-100"
                   />
                   <span className="font-medium capitalize">{group.name}</span>
                 </label>
@@ -150,11 +163,13 @@ function RoleEditorForm({ role, catalog, onClose }: { role: Role | null; catalog
                   {group.permissions.map((permission) => (
                     <label
                       key={permission.name}
-                      className="hover:bg-muted/40 flex cursor-pointer items-start gap-2 rounded-md p-2"
+                      className="hover:bg-muted/40 flex cursor-pointer items-start gap-2 rounded-md p-2 has-disabled:cursor-not-allowed has-disabled:opacity-60"
                     >
                       <Checkbox
                         checked={selected.has(permission.name)}
+                        disabled={blocked(permission.name)}
                         onCheckedChange={(v) => toggle(permission.name, v === true)}
+                        className="disabled:opacity-100"
                       />
                       <span className="grid gap-0.5">
                         <span className="text-sm leading-none">{permission.description}</span>

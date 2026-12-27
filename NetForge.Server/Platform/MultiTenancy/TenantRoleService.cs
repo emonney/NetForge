@@ -15,7 +15,8 @@ public interface ITenantRoleService
     /// <summary>
     /// The tenant the user works in right now: their <see cref="AppUser.TenantId">chosen one</see> while it is
     /// active, the default one otherwise (and always, in single-tenant mode). The choice itself is left alone, so
-    /// lifting a suspension takes everyone back to where they were. Ask this instead of reading
+    /// lifting a suspension takes everyone back to where they were. At a tenant's own hostname, a member of it works
+    /// in that one whatever they chose. Ask this instead of reading
     /// <c>user.TenantId</c> whenever the answer decides what somebody may see or do.
     /// </summary>
     Task<string> ActiveTenantIdAsync(AppUser user, CancellationToken ct = default);
@@ -45,7 +46,9 @@ public interface ITenantRoleService
     Task RemoveRoleEverywhereAsync(string roleId, CancellationToken ct = default);
 }
 
-public sealed class TenantRoleService(AppDbContext db, IOptions<TenancyOptions> tenancy) : ITenantRoleService
+public sealed class TenantRoleService(
+    AppDbContext db,
+    IOptions<TenancyOptions> tenancy) : ITenantRoleService
 {
     private DbSet<TenantUserRole> Assignments => db.Set<TenantUserRole>();
 

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NetForge.Server.Data;
 using NetForge.Server.Platform;
@@ -22,6 +23,7 @@ namespace NetForge.Server.Features.Auth;
 /// Cookie-based auth flows: register → confirm → login → forgot/reset → change password, plus
 /// /me for the SPA to bootstrap its session. 2FA and OAuth endpoints live in sibling files of
 /// this slice. Auth failures throw typed <see cref="DomainException"/>s mapped to ProblemDetails.
+/// What an anonymous visitor sends gets the same answer, in the same time, whether or not the address has an account.
 /// </summary>
 public sealed class AuthEndpoints : IFeatureEndpoints
 {
@@ -103,26 +105,67 @@ public sealed class AuthEndpoints : IFeatureEndpoints
     }
 
     private static async Task<IResult> Register(
-        RegisterRequest req, UserManager<AppUser> users, RoleManager<IdentityRole> roles, IEmailSender email,
+        RegisterRequest req, UserManager<AppUser> users, RoleManager<IdentityRole> roles, AppDbContext db,
         ISettingService settings, ITenantRoleService tenantRoles,
         IOptions<AppOptions> appOptions, HttpContext http, CancellationToken ct)
     {
         if (await settings.GetAsync<bool>(AccountSettings.AllowRegistration, ct) is false)
             throw new ForbiddenException("Registration is currently disabled. Contact an administrator for an invitation.");
         var address = AuthUrls.EmailBaseUrl(http, appOptions.Value);
+        var app = appOptions.Value;
+        var answer = Results.Ok(new { message = "Check your email. It has a link to finish with." });
 
         var user = new AppUser { UserName = req.Email, Email = req.Email, DisplayName = req.DisplayName };
-        var result = await users.CreateAsync(user, req.Password);
-        if (!result.Succeeded) throw IdentityErrors(result);
+        if (!await TryCreateAsync(user, req.Password, users, db))
+        {
+            if (await users.FindByEmailAsync(req.Email) is not { } existing) return answer;
+
+            // Its password and roles stay as they are: whoever sent this hasn't shown that the account is theirs. Neither
+            // has whoever signed up first, so while the address is unconfirmed its owner is sent a link to choose a
+            // password. One that only confirms would put the first one's password to use.
+            if (!existing.EmailConfirmed)
+            {
+                var token = await users.GeneratePasswordResetTokenAsync(existing);
+                AuthEmails.SendAfterResponse(http, existing, email => AuthEmails.SendFinishSignUpAsync(
+                    email, existing, token, address, app.ProductName, app.BrandColor, CancellationToken.None));
+            }
+            else
+                AuthEmails.SendAfterResponse(http, existing, email => AuthEmails.SendAlreadyRegisteredAsync(
+                    email, existing, address, app.ProductName, app.BrandColor, CancellationToken.None));
+            return answer;
+        }
 
         // Into the default tenant, never the tenant this anonymous request resolved to.
             await AssignDefaultRoleAsync(user, TenancyOptions.DefaultTenant, settings, roles, tenantRoles, ct);
 
-        var token = await users.GenerateEmailConfirmationTokenAsync(user);
-        await AuthEmails.SendEmailConfirmationAsync(
-            email, user, token, address, appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
+        await SendConfirmationAsync(user, users, address, app, http);
+        return answer;
+    }
 
-        return Results.Ok(new { message = "Account created. Check your email to confirm your address." });
+    // False when the address already has an account, also when another request made it a moment ago.
+    private static async Task<bool> TryCreateAsync(AppUser user, string password, UserManager<AppUser> users, AppDbContext db)
+    {
+        try
+        {
+            var result = await users.CreateAsync(user, password);
+            if (!result.Succeeded && !result.Errors.All(e => e.Code is "DuplicateEmail" or "DuplicateUserName"))
+                throw IdentityErrors(result);
+            return result.Succeeded;
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            if (await users.FindByEmailAsync(user.Email!) is null) throw;
+            return false;
+        }
+    }
+
+    private static async Task SendConfirmationAsync(
+        AppUser user, UserManager<AppUser> users, string address, AppOptions app, HttpContext http)
+    {
+        var token = await users.GenerateEmailConfirmationTokenAsync(user);
+        AuthEmails.SendAfterResponse(http, user, email => AuthEmails.SendEmailConfirmationAsync(
+            email, user, token, address, app.ProductName, app.BrandColor, CancellationToken.None));
     }
 
     // Grants the configured Account.DefaultRole to a brand-new account so the first sign-in shows a
@@ -163,18 +206,13 @@ public sealed class AuthEndpoints : IFeatureEndpoints
         return Results.Ok(new { message = "Email confirmed. You can now sign in." });
     }
 
+
     private static async Task<IResult> ResendConfirmation(
-        ResendConfirmationRequest req, UserManager<AppUser> users, IEmailSender email,
-        IOptions<AppOptions> appOptions, HttpContext http, CancellationToken ct)
+        ResendConfirmationRequest req, UserManager<AppUser> users, IOptions<AppOptions> appOptions, HttpContext http)
     {
         var address = AuthUrls.EmailBaseUrl(http, appOptions.Value); // before the lookup: the same answer for every address
         var user = await users.FindByEmailAsync(req.Email);
-        if (user is { EmailConfirmed: false })
-        {
-            var token = await users.GenerateEmailConfirmationTokenAsync(user);
-            await AuthEmails.SendEmailConfirmationAsync(
-                email, user, token, address, appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
-        }
+        if (user is { EmailConfirmed: false }) await SendConfirmationAsync(user, users, address, appOptions.Value, http);
 
         // Never reveal whether the email exists or its confirmation state.
         return Results.Ok(new { message = "If that address needs confirmation, a new link is on its way." });
@@ -186,17 +224,37 @@ public sealed class AuthEndpoints : IFeatureEndpoints
         IAuditService audit, HttpContext http, CancellationToken ct)
     {
         var user = await users.FindByEmailAsync(req.Email);
-        if (user is null) throw new UnauthorizedException("Invalid email or password.", "INVALID_CREDENTIALS");
+
+        // An unknown address, a locked account and a wrong password get one answer. It mentions the lock, so that
+        // someone who knows their password isn't left guessing. That a password was right while the account is locked
+        // is never said: a lock that says so doesn't stop anyone from trying more.
+        if (user is null || await users.IsLockedOutAsync(user) || !await users.HasPasswordAsync(user))
+        {
+            users.PasswordHasher.HashPassword(new AppUser(), req.Password); // takes as long as checking one would
+            throw InvalidCredentials(users);
+        }
 
         var result = await signIn.PasswordSignInAsync(user, req.Password, req.RememberMe, lockoutOnFailure: true);
-
         if (result.RequiresTwoFactor) return Results.Ok(new LoginResultDto(RequiresTwoFactor: true, User: null));
-        if (result.IsLockedOut) throw new UnauthorizedException("This account is temporarily locked. Try again later.", "ACCOUNT_LOCKED");
-        if (result.IsNotAllowed) throw new UnauthorizedException("Confirm your email before signing in.", "EMAIL_NOT_CONFIRMED");
-        if (!result.Succeeded) throw new UnauthorizedException("Invalid email or password.", "INVALID_CREDENTIALS");
+        if (result.IsNotAllowed)
+        {
+            // Identity refuses an unconfirmed address before it looks at the password. Only who knows it is told.
+            if (await users.CheckPasswordAsync(user, req.Password))
+                throw new UnauthorizedException("Confirm your email before signing in.", "EMAIL_NOT_CONFIRMED");
+            await users.AccessFailedAsync(user);
+        }
+        if (!result.Succeeded) throw InvalidCredentials(users);
 
         await audit.LogAsync("Auth", "Login", "AppUser", user.Id, cancellationToken: ct);
         return Results.Ok(new LoginResultDto(RequiresTwoFactor: false, User: await user.ToAuthDtoAsync(tenantRoles, permissions)));
+    }
+
+    private static UnauthorizedException InvalidCredentials(UserManager<AppUser> users)
+    {
+        var lockout = users.Options.Lockout;
+        return new UnauthorizedException(
+            $"Invalid email or password. After {lockout.MaxFailedAccessAttempts} wrong passwords in a row, an account is " +
+            $"locked for {lockout.DefaultLockoutTimeSpan.TotalMinutes:0} minutes.", "INVALID_CREDENTIALS");
     }
 
     private static async Task<IResult> Logout(SignInManager<AppUser> signIn, IAuditService audit, HttpContext http, CancellationToken ct)
@@ -209,29 +267,46 @@ public sealed class AuthEndpoints : IFeatureEndpoints
     }
 
     private static async Task<IResult> ForgotPassword(
-        ForgotPasswordRequest req, UserManager<AppUser> users, IEmailSender email,
-        IOptions<AppOptions> appOptions, HttpContext http, CancellationToken ct)
+        ForgotPasswordRequest req, UserManager<AppUser> users, IOptions<AppOptions> appOptions, HttpContext http)
     {
         var address = AuthUrls.EmailBaseUrl(http, appOptions.Value); // before the lookup: the same answer for every address
         var user = await users.FindByEmailAsync(req.Email);
         if (user is not null)
         {
             var token = await users.GeneratePasswordResetTokenAsync(user);
-            await AuthEmails.SendPasswordResetAsync(
-                email, user, token, address, appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
+            AuthEmails.SendAfterResponse(http, user, email => AuthEmails.SendPasswordResetAsync(
+                email, user, token, address, appOptions.Value.ProductName, appOptions.Value.BrandColor, CancellationToken.None));
         }
 
         // Constant response regardless of existence — no account enumeration.
         return Results.Ok(new { message = "If an account exists for that email, a reset link is on its way." });
     }
 
-    private static async Task<IResult> ResetPassword(ResetPasswordRequest req, UserManager<AppUser> users)
+    private static async Task<IResult> ResetPassword(
+        ResetPasswordRequest req, UserManager<AppUser> users,
+        CancellationToken ct)
     {
+        var token = Decode(req.Token);
         var user = await users.FindByEmailAsync(req.Email);
         if (user is null) throw new BadRequestException("Invalid or expired reset link.");
 
-        var result = await users.ResetPasswordAsync(user, Decode(req.Token), req.NewPassword);
+        var result = await users.ResetPasswordAsync(user, token, req.NewPassword);
+        if (result.Errors.Any(e => e.Code == "InvalidToken")) throw new BadRequestException("Invalid or expired reset link.");
         if (!result.Succeeded) throw IdentityErrors(result, passwordField: "newPassword");
+
+        // The link came in an email, so following it proves the address like a confirmation link. Until now anyone could
+        // have signed up with it, so a provider account linked by then goes the way of the earlier password.
+        if (!user.EmailConfirmed)
+        {
+            foreach (var login in await users.GetLoginsAsync(user))
+            {
+                var removed = await users.RemoveLoginAsync(user, login.LoginProvider, login.ProviderKey);
+                if (!removed.Succeeded) throw IdentityErrors(removed);
+            }
+
+            user.EmailConfirmed = true;
+            await users.UpdateAsync(user);
+        }
 
         return Results.Ok(new { message = "Your password has been reset. You can now sign in." });
     }

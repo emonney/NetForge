@@ -11,8 +11,8 @@ namespace NetForge.Server.Platform.Identity;
 /// <summary>
 /// Wires ASP.NET Core Identity: cookie scheme (default) with 1-minute security-stamp
 /// revalidation for near-instant revocation, and an API-friendly cookie that returns 401/403
-/// instead of redirecting to an MVC page. When advanced auth is enabled, a registered-but-inactive
-/// bearer scheme, per-device sessions, and external OAuth providers are layered on.
+/// instead of redirecting to an MVC page. When advanced auth is enabled, per-device sessions, external
+/// OAuth providers and a bearer handler that nothing uses yet are layered on.
 /// </summary>
 public static class IdentitySetup
 {
@@ -79,14 +79,10 @@ public static class IdentitySetup
         await services.GetRequiredService<ISecurityStampValidator>().ValidateAsync(context);
     }
 
-    // Replaces the cookie middleware's HTML redirect with a bare status code for /api paths;
-    // non-API paths (none today, but the SPA fallback later) keep the redirect behaviour.
+    // Everywhere, not only below /api: the sign-in page belongs to the client, so there's none to redirect to.
     private static Func<RedirectContext<CookieAuthenticationOptions>, Task> StatusCodeFor(int statusCode) => context =>
     {
-        if (context.Request.Path.StartsWithSegments("/api"))
-            context.Response.StatusCode = statusCode;
-        else
-            context.Response.Redirect(context.RedirectUri);
+        context.Response.StatusCode = statusCode;
         return Task.CompletedTask;
     };
 }

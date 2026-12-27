@@ -1,10 +1,13 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using NetForge.Server.Data;
+using NetForge.Server.Features.Roles;
 using NetForge.Server.Platform.Authorization;
 using NetForge.Server.Platform.Errors;
 using NetForge.Server.Platform.Features;
 using NetForge.Server.Platform.Filters;
+using NetForge.Server.Platform.MultiTenancy;
 using NetForge.Server.Platform.Settings;
 
 namespace NetForge.Server.Features.Settings;
@@ -62,7 +65,8 @@ public sealed class SettingEndpoints : IFeatureEndpoints
     }
 
     private static async Task<IResult> Update(
-        string key, UpdateSettingRequest req, ISettingService settings, CancellationToken ct)
+        string key, UpdateSettingRequest req, ISettingService settings, RoleManager<IdentityRole> roles, GrantGuard grants,
+        CancellationToken ct)
     {
         var definition = SettingDefinitions.Find(key);
         if (definition is null || !definition.Scopes.Contains(SettingScope.App))
@@ -70,6 +74,11 @@ public sealed class SettingEndpoints : IFeatureEndpoints
 
         if (!MatchesKind(req.Value, definition.Type))
             throw new BadRequestException($"The value doesn't match the type of setting '{key}'.");
+
+        // A setting that names a role, such as the default role, gives that role to people.
+        if (definition.OptionsProvider == RoleOptionsProvider.ProviderKey && req.Value.GetString() is { Length: > 0 } roleName
+            && await roles.FindByNameAsync(roleName) is { } role)
+            await grants.EnsureCanGiveAsync(role, TenancyOptions.DefaultTenant, ct);
 
         await settings.SetAsync(key, req.Value, SettingScope.App, cancellationToken: ct);
         return Results.NoContent();

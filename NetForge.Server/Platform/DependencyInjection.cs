@@ -11,6 +11,7 @@ using NetForge.Server.Platform.Health;
 using NetForge.Server.Platform.Identity;
 using NetForge.Server.Platform.MultiTenancy;
 using NetForge.Server.Platform.RateLimiting;
+using NetForge.Server.Platform.Security;
 using NetForge.Server.Platform.Settings;
 using NetForge.Server.Platform.Versioning;
 
@@ -27,6 +28,9 @@ public static class DependencyInjection
 
         // App-wide branding/origin (product name, client URL for email links).
         services.Configure<AppOptions>(configuration.GetSection(AppOptions.SectionName));
+
+        // Behind a proxy: whose word about the visitor's address counts.
+        services.AddTrustedProxies();
 
         // Errors — RFC 7807 ProblemDetails for every failure. That includes a request minimal APIs can't
         // bind: by default it answers 400 with an empty body, so make it throw into the handler instead.

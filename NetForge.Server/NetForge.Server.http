@@ -1,6 +1,10 @@
-@NetForge.Server_HostAddress = http://localhost:5109
+@NetForge.Server_HostAddress = https://localhost:7000
 
-GET {{NetForge.Server_HostAddress}}/weatherforecast/
+### Is the app up?
+GET {{NetForge.Server_HostAddress}}/health/live
+
+### What the sign-in page needs to know. Works without a session.
+GET {{NetForge.Server_HostAddress}}/api/auth/public-config
 Accept: application/json
 
 ###

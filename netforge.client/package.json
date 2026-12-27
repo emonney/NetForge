@@ -19,14 +19,14 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "i18next": "^24.2.3",
-    "i18next-browser-languagedetector": "^8.2.1",
+    "i18next": "^27.2.17",
+    "i18next-browser-languagedetector": "^8.3.2",
     "lucide-react": "^1.17.0",
     "radix-ui": "^1.4.3",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-hook-form": "^7.76.1",
-    "react-i18next": "^15.7.4",
+    "react-i18next": "^18.0.5",
     "react-router": "^7.16.0",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
@@ -48,8 +48,11 @@
     "vite": "^8.0.16",
     "vite-plugin-pwa": "^1.3.0"
   },
-  "//overrides": "Force the patched launch-editor (pulled transitively by vite) — GHSA-v6wh-96g9-6wx3 / CVE-2026-53632, NTLMv2 hash disclosure via UNC path handling on Windows.",
+  "//overrides": "Force the patched launch-editor (pulled transitively by vite) — GHSA-v6wh-96g9-6wx3 / CVE-2026-53632, NTLMv2 hash disclosure via UNC path handling on Windows. And the patched glob for workbox-build (from vite-plugin-pwa), which asks for ^11 — GHSA-3g3m-2fjr-6pw4, and minimatch's GHSA-g3hv-75wg-m249. Used while building only. Remove it once workbox-build asks for glob 14 or later.",
   "overrides": {
-    "launch-editor": ">=2.14.1"
+    "launch-editor": ">=2.14.1",
+    "workbox-build": {
+      "glob": "^14.0.9"
+    }
   }
 }

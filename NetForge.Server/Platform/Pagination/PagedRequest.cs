@@ -14,6 +14,9 @@ public sealed record PagedRequest(
 {
     public const int MaxPageSize = 200;
 
+    // The rows before the page have to fit in an int, because that's what Skip takes.
+    private const int MaxPage = int.MaxValue / MaxPageSize;
+
     private static readonly HashSet<string> Reserved =
         new(StringComparer.OrdinalIgnoreCase) { "page", "pageSize", "sort", "search" };
 
@@ -21,7 +24,7 @@ public sealed record PagedRequest(
     {
         var query = context.Request.Query;
 
-        var page = Math.Max(1, ParseInt(query["page"], 1));
+        var page = Math.Clamp(ParseInt(query["page"], 1), 1, MaxPage);
         var pageSize = Math.Clamp(ParseInt(query["pageSize"], 20), 1, MaxPageSize);
 
         var filters = query

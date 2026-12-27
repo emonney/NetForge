@@ -14,7 +14,8 @@ namespace NetForge.Server.Features.Roles;
 /// Role management: roles group permissions, users get roles, effective permissions are the union.
 /// Permissions are stored as role claims (type <see cref="PermissionClaims.ClaimType"/>) so they
 /// flow onto every member's principal automatically. System roles (Admin) are read-only — the API
-/// refuses to rename or delete them so the app can't be stripped of its superadmin.
+/// refuses to rename or delete them so the app can't be stripped of its superadmin. Nobody can add a permission
+/// they don't hold themselves (<see cref="GrantGuard"/>).
 /// </summary>
 public sealed class RoleEndpoints : IFeatureEndpoints
 {
@@ -32,49 +33,59 @@ public sealed class RoleEndpoints : IFeatureEndpoints
         group.MapDelete("/{id}", Delete).RequirePermission(RolePermissions.Delete).AddEndpointFilter<TransactionFilter>();
     }
 
-    private static async Task<IResult> List(RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles, CancellationToken ct)
+    private static async Task<IResult> List(
+        RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles, GrantGuard grants, ITenantContext tenant, CancellationToken ct)
     {
         var all = roles.Roles.OrderBy(r => r.Name).ToList();
         var dtos = new List<RoleDto>(all.Count);
         foreach (var role in all)
-            dtos.Add(await ToDtoAsync(role, roles, tenantRoles));
+            dtos.Add(await ToDtoAsync(role, roles, tenantRoles, grants, tenant));
 
         return Results.Ok(dtos);
     }
 
-    private static async Task<IResult> Get(string id, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles)
+    private static async Task<IResult> Get(
+        string id, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles, GrantGuard grants, ITenantContext tenant)
     {
         var role = await roles.FindByIdAsync(id) ?? throw new NotFoundException("Role", id);
-        return Results.Ok(await ToDtoAsync(role, roles, tenantRoles));
+        return Results.Ok(await ToDtoAsync(role, roles, tenantRoles, grants, tenant));
     }
 
     private static async Task<IResult> Create(
-        SaveRoleRequest req, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles)
+        SaveRoleRequest req, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles, GrantGuard grants, ITenantContext tenant)
     {
+        grants.EnsureCanGive(req.Permissions);
         var role = new IdentityRole(req.Name.Trim());
         var result = await roles.CreateAsync(role);
         if (!result.Succeeded) throw RoleErrors(result);
 
         await SyncPermissionsAsync(role, req.Permissions, roles);
-        return Results.Created($"/api/roles/{role.Id}", await ToDtoAsync(role, roles, tenantRoles));
+        return Results.Created($"/api/roles/{role.Id}", await ToDtoAsync(role, roles, tenantRoles, grants, tenant));
     }
 
     private static async Task<IResult> Update(
-        string id, SaveRoleRequest req, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles)
+        string id, SaveRoleRequest req, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles, GrantGuard grants,
+        ITenantContext tenant, CancellationToken ct)
     {
         var role = await roles.FindByIdAsync(id) ?? throw new NotFoundException("Role", id);
         if (SystemRoles.IsSystem(role.Name!))
             throw new ForbiddenException($"The '{role.Name}' role is built in and can't be edited.");
 
+        var current = await PermissionsOfAsync(role, roles);
+        grants.EnsureCanGive(req.Permissions.Where(p => !PermissionClaims.Satisfies(current, p)));
+
         if (!string.Equals(role.Name, req.Name.Trim(), StringComparison.Ordinal))
         {
+            // The default role is a setting that holds a name, so taking that name gives the role to every new account.
+            if (await grants.IsDefaultRoleAsync(req.Name.Trim(), ct)) grants.EnsureCanGive(req.Permissions);
+
             var renamed = await roles.SetRoleNameAsync(role, req.Name.Trim());
             if (renamed.Succeeded) renamed = await roles.UpdateAsync(role);
             if (!renamed.Succeeded) throw RoleErrors(renamed);
         }
 
         await SyncPermissionsAsync(role, req.Permissions, roles);
-        return Results.Ok(await ToDtoAsync(role, roles, tenantRoles));
+        return Results.Ok(await ToDtoAsync(role, roles, tenantRoles, grants, tenant));
     }
 
     private static async Task<IResult> Delete(string id, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles)
@@ -96,10 +107,7 @@ public sealed class RoleEndpoints : IFeatureEndpoints
     private static async Task SyncPermissionsAsync(
         IdentityRole role, IReadOnlyList<string> desired, RoleManager<IdentityRole> roles)
     {
-        var current = (await roles.GetClaimsAsync(role))
-            .Where(c => c.Type == PermissionClaims.ClaimType)
-            .Select(c => c.Value)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var current = (await PermissionsOfAsync(role, roles)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var target = desired.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var add in target.Where(p => !current.Contains(p)))
@@ -109,18 +117,22 @@ public sealed class RoleEndpoints : IFeatureEndpoints
             await roles.RemoveClaimAsync(role, new Claim(PermissionClaims.ClaimType, remove));
     }
 
-    private static async Task<RoleDto> ToDtoAsync(
-        IdentityRole role, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles)
-    {
-        var permissions = (await roles.GetClaimsAsync(role))
+    private static async Task<string[]> PermissionsOfAsync(IdentityRole role, RoleManager<IdentityRole> roles) =>
+        (await roles.GetClaimsAsync(role))
             .Where(c => c.Type == PermissionClaims.ClaimType)
             .Select(c => c.Value)
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToArray();
+
+    private static async Task<RoleDto> ToDtoAsync(
+        IdentityRole role, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles, GrantGuard grants, ITenantContext tenant)
+    {
         // Members = distinct users granted this role across all tenants (per-tenant assignment table).
         var userCount = await tenantRoles.CountUsersInRoleAsync(role.Id);
 
-        return new RoleDto(role.Id, role.Name!, SystemRoles.IsSystem(role.Name!), permissions, userCount);
+        return new RoleDto(
+            role.Id, role.Name!, SystemRoles.IsSystem(role.Name!), await PermissionsOfAsync(role, roles), userCount,
+            await grants.CanGiveAsync(role, tenant.TenantId));
     }
 
     private static ValidationException RoleErrors(IdentityResult result)

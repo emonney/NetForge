@@ -26,6 +26,8 @@ export interface Role {
   isSystem: boolean;
   permissions: string[];
   userCount: number;
+  /** Whether the signed-in user may give it to somebody: only a role that does no more than they can. */
+  canGive: boolean;
 }
 
 export interface SaveRole {

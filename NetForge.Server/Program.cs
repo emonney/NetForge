@@ -5,9 +5,11 @@ using NetForge.Server.Data;
 using NetForge.Server.Data.Seed;
 using NetForge.Server.Features.Auth;
 using NetForge.Server.Platform;
+using NetForge.Server.Platform.Errors;
 using NetForge.Server.Platform.Features;
 using NetForge.Server.Platform.Health;
 using NetForge.Server.Platform.MultiTenancy;
+using NetForge.Server.Platform.Security;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -79,6 +81,13 @@ if (!AuthUrls.CanLinkFromEmails(app.Services.GetRequiredService<IOptions<AppOpti
     app.Logger.LogWarning(
         "App:ClientUrl is not set, so this app sends no emails with links: sign-up, password reset and invitations answer with an error. Set it to this app's public address, e.g. https://app.example.com.");
 
+// First of all, so everything below sees the visitor's own address and scheme, not the proxy's.
+app.UseTrustedProxies();
+
+app.UseSecurityHeaders();
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
+
 // Outside the exception handler, so it logs the status the client got (a 404, a 401) and not the exception behind it.
 app.UseSerilogRequestLogging();
 
@@ -86,7 +95,6 @@ app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 
 
-app.UseDefaultFiles();
 app.MapStaticAssets();
 
 if (app.Environment.IsDevelopment())
@@ -108,7 +116,25 @@ app.MapAllFeatures();
 app.MapPlatformHealthChecks();
 
 
-app.MapFallbackToFile("/index.html");
+// An address below /api that doesn't exist is an error the caller can read, whatever the method.
+app.Use((context, next) => context.GetEndpoint() is null && context.Request.Path.StartsWithSegments("/api")
+    ? throw new NotFoundException("This address doesn't exist.")
+    : next(context));
+
+// Every other address without an endpoint is the client's, and gets its start page. MapFallbackToFile isn't used
+// because it's a route: it would answer below /api too, with the page itself or with a 405.
+app.UseWhen(
+    context => context.GetEndpoint() is null && !Path.HasExtension(context.Request.Path)
+        && (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)),
+    client =>
+    {
+        client.Use((context, next) =>
+        {
+            context.Request.Path = "/index.html";
+            return next(context);
+        });
+        client.UseStaticFiles();
+    });
 
 app.Run();
 

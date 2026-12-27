@@ -70,6 +70,21 @@ public sealed class EmailedLinkAddressTests(CustomWebApplicationFactory factory)
         (await FindAsync(user.Email!))!.SecurityStamp.ShouldBe(user.SecurityStamp);
     }
 
+    [Fact]
+    public async Task When_the_invitation_cant_be_sent_no_user_is_left_and_inviting_again_works()
+    {
+        await using var host = Host(clientUrl: "https://app.example.com", allowedHosts: "*");
+        var email = NewEmail();
+
+        _mail.Down = true;
+        (await AdminOf(host).PostAsJsonAsync("/api/users", new { email, sendInvite = true })).StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        (await FindAsync(email)).ShouldBeNull();
+
+        _mail.Down = false;
+        (await AdminOf(host).PostAsJsonAsync("/api/users", new { email, sendInvite = true })).StatusCode.ShouldBe(HttpStatusCode.Created);
+        _mail.SentTo(email).ShouldHaveSingleItem();
+    }
+
 
     [Fact]
     public async Task With_named_hosts_the_link_goes_to_the_one_the_request_came_in_on()
@@ -83,7 +98,7 @@ public sealed class EmailedLinkAddressTests(CustomWebApplicationFactory factory)
 
         (await ClientOn(host, "app.example.com").PostAsJsonAsync("/api/auth/forgot-password", new { user.Email }))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
-        _mail.SentTo(user.Email).ShouldHaveSingleItem().TextBody!.ShouldContain("https://app.example.com/reset-password?");
+        (await _mail.NextToAsync(user.Email!)).TextBody!.ShouldContain("https://app.example.com/reset-password?");
     }
 
     [Fact]
@@ -95,7 +110,7 @@ public sealed class EmailedLinkAddressTests(CustomWebApplicationFactory factory)
         (await ClientOn(host, "elsewhere.test").PostAsJsonAsync("/api/auth/forgot-password", new { user.Email }))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var mail = _mail.SentTo(user.Email).ShouldHaveSingleItem();
+        var mail = await _mail.NextToAsync(user.Email!);
         mail.TextBody!.ShouldContain("https://app.example.com/reset-password?");
         mail.HtmlBody.ShouldNotContain("elsewhere.test");
     }

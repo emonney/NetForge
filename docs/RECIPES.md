@@ -701,7 +701,7 @@ public void Validator_requires_a_name()
 }
 ```
 
-**Integration** (`tests/Tests.Integration/Features/_Template/`) — a `Skip`ped `WebApplicationFactory` endpoint test. Rename `Template` → `Project`, point at your route + permission constants, **delete the `Skip`**:
+**Integration** (`tests/Tests.Integration/Features/_Template/`) — a `Skip`ped `WebApplicationFactory` endpoint test. Rename `Template` → `Project` and `template` → `project` as in the slice, and **delete the `Skip`**:
 
 ```csharp
 [Collection(IntegrationCollection.Name)]

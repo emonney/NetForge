@@ -4,6 +4,7 @@ import { Navigate, Outlet, useSearchParams } from 'react-router';
 import { Globe, ShieldCheck, Zap } from 'lucide-react';
 
 import { useAuth } from '@/hooks/use-auth';
+import { appPath } from '@/lib/app-path';
 import { FullScreenLoader } from '@/components/full-screen-loader';
 import { Brand } from '@/components/brand';
 import { ModeToggle } from '@/components/mode-toggle';
@@ -17,10 +18,7 @@ export default function AuthLayout() {
   const [params] = useSearchParams();
 
   if (isLoading) return <FullScreenLoader />;
-  if (isAuthenticated) {
-    const returnUrl = params.get('returnUrl');
-    return <Navigate to={returnUrl && returnUrl.startsWith('/') ? returnUrl : '/'} replace />;
-  }
+  if (isAuthenticated) return <Navigate to={appPath(params.get('returnUrl')) ?? '/'} replace />;
 
   // Public-demo pitch. It floats over the page rather than sitting in the layout, so this grid is exactly
   // what it was before — nothing here reflows whether the card is present or not.

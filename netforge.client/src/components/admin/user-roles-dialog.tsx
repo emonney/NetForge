@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { rolesApi, usersApi, type AdminUser } from '@/lib/api/admin';
+import { rolesApi, usersApi, type AdminUser, type Role } from '@/lib/api/admin';
 import { isApiError } from '@/lib/problem';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -50,6 +50,8 @@ function UserRolesForm({ user, onClose }: { user: AdminUser; onClose: () => void
   const roles = useQuery({ queryKey: ['admin', 'roles'], queryFn: rolesApi.list });
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set(user.roles));
+  // One they already have stays theirs to keep, whoever is looking.
+  const blocked = (role: Role) => !role.canGive && !user.roles.includes(role.name);
 
   const save = useMutation({
     mutationFn: (roleNames: string[]) => usersApi.updateRoles(user.id, roleNames),
@@ -83,11 +85,12 @@ function UserRolesForm({ user, onClose }: { user: AdminUser; onClose: () => void
         <ul className="grid max-h-[50svh] gap-1 overflow-y-auto py-1">
           {roles.data?.map((role) => (
             <li key={role.id}>
-              <label className="hover:bg-muted/40 flex cursor-pointer items-start gap-3 rounded-lg p-2.5">
+              <label className="hover:bg-muted/40 flex cursor-pointer items-start gap-3 rounded-lg p-2.5 has-disabled:cursor-not-allowed has-disabled:opacity-60">
                 <Checkbox
                   checked={selected.has(role.name)}
+                  disabled={blocked(role)}
                   onCheckedChange={(v) => toggle(role.name, v === true)}
-                  className="mt-0.5"
+                  className="mt-0.5 disabled:opacity-100"
                 />
                 <span className="grid gap-0.5">
                   <span className="font-medium leading-none">{role.name}</span>
@@ -102,6 +105,7 @@ function UserRolesForm({ user, onClose }: { user: AdminUser; onClose: () => void
           ))}
         </ul>
       )}
+      {roles.data?.some(blocked) && <p className="text-muted-foreground text-xs">{t('roles.cantGiveHint')}</p>}
 
       <DialogFooter>
         <Button variant="outline" onClick={onClose} disabled={save.isPending}>

@@ -75,6 +75,8 @@ export default defineConfig(({ mode }) => ({
                 secure: false,
                 ws: true
             },
+            // Where Google, Microsoft and GitHub send people back to after a sign-in.
+            '^/signin-': { target, secure: false },
             // API docs (the Scalar UI + the OpenAPI document it reads) and the Hangfire dashboard.
             '^/scalar': { target, secure: false },
             '^/openapi': { target, secure: false },

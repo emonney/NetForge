@@ -79,7 +79,7 @@ The payoff: a prompt like *"add a Projects feature with CRUD, permissions, and a
 
 ## Run it
 
-**Prerequisites:** .NET SDK **10.0**, Node.js **20+**, and a trusted dev HTTPS cert (`dotnet dev-certs https --trust`, first run only).
+**Prerequisites:** .NET SDK **10.0**, Node.js **22.12+** (React) or **22.22+** (Angular), and a trusted dev HTTPS cert (`dotnet dev-certs https --trust`, first run only).
 
 By default, development uses a **self-creating SQLite file** — no database to install. You can scaffold for **PostgreSQL** or **SQL Server** instead (recommended for production) at creation time with `--database postgres|sqlserver` (each ships a `docker-compose.yml` so local dev is still one command), or move later: change the `Database:Provider` setting + connection string, then generate migrations for the new database.
 
@@ -128,7 +128,7 @@ Community is a complete starter on its own. **Pro** adds the product layer most 
 | **Webhooks** — HMAC-signed, retried delivery | — | ✅ |
 | **Real-time notifications** (SignalR) | — | ✅ |
 | **Multi-tenancy** — per-tenant RBAC, branding, invitations | — | ✅ |
-| **2FA · OAuth** (Google/Microsoft/GitHub) **· sessions · Bearer mode** | — | ✅ |
+| **2FA · OAuth** (Google/Microsoft/GitHub) **· sessions** | — | ✅ |
 | **File uploads** + image processing | — | ✅ |
 | **CSV / Excel / PDF** export + import | — | ✅ |
 | Runtime **appearance customizer** | — | ✅ |

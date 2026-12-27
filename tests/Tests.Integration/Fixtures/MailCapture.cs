@@ -12,10 +12,25 @@ public sealed class MailCapture : IEmailSender
 {
     private readonly ConcurrentQueue<EmailMessage> _sent = new();
 
+    /// <summary>While true, sending fails as it does when the mail server can't be reached.</summary>
+    public bool Down { get; set; }
+
     public IReadOnlyList<EmailMessage> SentTo(params string?[] addresses) => [.. _sent.Where(m => addresses.Contains(m.To))];
+
+    /// <summary>The next email to this address, for one that goes out after the answer to the request.</summary>
+    public async Task<EmailMessage> NextToAsync(string address, int after = 0)
+    {
+        for (var waited = 0; waited < 10_000; waited += 25)
+        {
+            if (SentTo(address) is { } sent && sent.Count > after) return sent[after];
+            await Task.Delay(25);
+        }
+        throw new TimeoutException($"No email was sent to {address} within ten seconds.");
+    }
 
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
+        if (Down) return Task.FromException(new IOException("The mail server can't be reached."));
         _sent.Enqueue(message);
         return Task.CompletedTask;
     }

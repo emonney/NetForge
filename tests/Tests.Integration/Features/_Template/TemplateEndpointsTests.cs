@@ -8,8 +8,8 @@ namespace NetForge.Tests.Integration.Features._Template;
 
 /// <summary>
 /// Copy-source integration test for a slice's HTTP surface — the counterpart to <c>Features/_Template</c>
-/// on the server. Copy this folder to <c>Features/{Domain}/</c>, rename <c>Template</c> → <c>{Domain}</c>,
-/// swap in your slice's route + permission constants, then delete the <c>Skip</c>.
+/// on the server. Copy this folder to <c>Features/{Domain}/</c>, rename <c>Template</c> → <c>{Domain}</c> and
+/// <c>template</c> → <c>{domain}</c> as in the slice, then delete the <c>Skip</c>.
 ///
 /// It's skipped here on purpose: the <c>_Template</c> slice is unregistered scaffolding (no mapped route,
 /// no EF table), so the call would 404. Renaming to a real, registered slice makes it pass.
@@ -20,17 +20,16 @@ public sealed class TemplateEndpointsTests(CustomWebApplicationFactory factory)
     [Fact(Skip = "_Template is unregistered scaffolding — copy to a real slice and remove this Skip.")]
     public async Task Create_then_get_round_trips_the_item()
     {
-        // var client = factory.CreateAuthenticatedClient(permissions: [TemplateItemPermissions.Read, TemplateItemPermissions.Create]);
-        var client = factory.CreateAuthenticatedClient(permissions: ["template-items.read", "template-items.create"]);
+        var client = factory.CreateAuthenticatedClient(permissions: [TemplatePermissions.Read, TemplatePermissions.Create]);
 
-        var create = await client.PostAsJsonAsync("/api/template-items",
+        var create = await client.PostAsJsonAsync("/api/template",
             new CreateTemplateItemRequest(Name: "From a test", Description: null));
 
         create.StatusCode.ShouldBe(HttpStatusCode.Created);
         var created = await create.Content.ReadFromJsonAsync<TemplateItemDto>();
         created!.Name.ShouldBe("From a test");
 
-        var get = await client.GetAsync($"/api/template-items/{created.Id}");
+        var get = await client.GetAsync($"/api/template/{created.Id}");
         get.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

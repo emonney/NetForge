@@ -13,6 +13,12 @@ public sealed class AppOptions
 
     public string? ClientUrl { get; set; }
 
+    /// <summary>
+    /// The proxies in front of this app, as addresses or networks (<c>10.0.0.5, 10.1.0.0/16</c>). What they say about
+    /// a visitor is believed; one on the same machine needs no entry.
+    /// </summary>
+    public string? TrustedProxies { get; set; }
+
     /// <summary>Brand accent for transactional emails (any CSS colour). Defaults to the scaffold brand colour;
     /// the email layout falls back to a neutral accent when this isn't a usable colour (blank, or the
     /// unreplaced template token in the source repo).</summary>

@@ -9,9 +9,10 @@ internal static class AuthUrls
     /// <summary>SPA origin for redirecting the visitor whose request this is: configured App:ClientUrl, else the
     /// request origin (correct where SPA + API share an origin). For a link in an email: <see cref="EmailBaseUrl"/>.</summary>
     public static string ClientBaseUrl(HttpContext http, AppOptions options) =>
-        (string.IsNullOrWhiteSpace(options.ClientUrl)
-            ? $"{http.Request.Scheme}://{http.Request.Host}"
-            : options.ClientUrl).TrimEnd('/');
+        string.IsNullOrWhiteSpace(options.ClientUrl) ? RequestOrigin(http) : options.ClientUrl.TrimEnd('/');
+
+    /// <summary>The address this request came to. Only for sending the same visitor back to where they are.</summary>
+    public static string RequestOrigin(HttpContext http) => $"{http.Request.Scheme}://{http.Request.Host}";
 
     /// <summary>
     /// The address links in an email start with: App:ClientUrl, else the request's own where

@@ -150,8 +150,7 @@ public static class QueryableExtensions
     {
         var underlying = Nullable.GetUnderlyingType(member.Type) ?? member.Type;
 
-        // Relational operators only make sense for ordered (non-string) types.
-        if (op is not ("eq" or "ne") && underlying == typeof(string)) return null;
+        if (op is not ("eq" or "ne") && !HasOrder(underlying)) return null;
 
         var value = ConvertOperand(operand, underlying);
         if (value is null) return null;
@@ -170,6 +169,10 @@ public static class QueryableExtensions
             _ => null,
         };
     }
+
+    // Text has an order too, but each database has its own.
+    private static bool HasOrder(Type type) =>
+        !type.IsEnum && type != typeof(string) && type != typeof(bool) && type != typeof(Guid);
 
     private static Expression? BuildStringCall(Expression member, string op, string operand)
     {
@@ -213,7 +216,7 @@ public static class QueryableExtensions
         {
             if (targetType == typeof(string)) return raw;
             if (targetType == typeof(Guid)) return Guid.Parse(raw);
-            if (targetType.IsEnum) return Enum.Parse(targetType, raw, ignoreCase: true);
+            if (targetType.IsEnum) return ParseEnum(raw, targetType);
             if (targetType == typeof(bool)) return bool.Parse(raw);
             if (targetType == typeof(DateTime))
                 return DateTime.Parse(raw, CultureInfo.InvariantCulture, AsUtc);
@@ -226,6 +229,15 @@ public static class QueryableExtensions
         {
             return null; // unparseable operand → skip this filter rather than 500
         }
+    }
+
+    // Enum.Parse takes any number, and combines the values of a list, which only means something for flags.
+    private static object? ParseEnum(string raw, Type type)
+    {
+        var value = Enum.Parse(type, raw, ignoreCase: true);
+        if (type.IsDefined(typeof(FlagsAttribute), inherit: false)) return value;
+
+        return !raw.Contains(',') && Enum.IsDefined(type, value) ? value : null;
     }
 
     private static (string Op, string Operand) ParseOperator(string raw)

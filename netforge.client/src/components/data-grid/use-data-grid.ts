@@ -28,6 +28,9 @@ export interface DataGridState {
 // Keys the grid owns in the URL query string. Anything else there is treated as a column filter.
 const RESERVED = new Set(['page', 'pageSize', 'sort', 'search']);
 
+// Opens the bin. That's another list with an empty text of its own, not a narrower one.
+const DELETED = 'deleted';
+
 /**
  * Server-state engine behind `<DataGrid>`: owns paging/sort/search/filter, builds the operator-suffix
  * query string the backend speaks, and fetches a `PagedResult<T>` via TanStack Query.
@@ -105,6 +108,14 @@ export function useDataGrid<T>(options: UseDataGridOptions) {
       p.delete('page');
     });
 
+  // Drops the search and every filter, and keeps the sort and the page size.
+  const clear = () =>
+    update((p) => {
+      p.delete('search');
+      p.delete('page');
+      for (const key of Object.keys(filters)) if (key !== DELETED) p.delete(key);
+    });
+
   // Replace the whole query string from a (saved-view) state, or clear it when called with nothing.
   const reset = (state?: Partial<DataGridState>) => {
     const next = new URLSearchParams();
@@ -148,13 +159,18 @@ export function useDataGrid<T>(options: UseDataGridOptions) {
     placeholderData: keepPreviousData, // keep the current page visible while the next loads
   });
 
+  const items = query.data?.items ?? [];
   const activeFilterCount = Object.keys(filters).length + (search.trim() ? 1 : 0);
+  const isFiltered = !!search.trim() || Object.keys(filters).some((key) => key !== DELETED);
+
+  // The previous page stays while the next one loads. When it's empty, it says nothing about the whole list.
+  const isLoading = query.isLoading || (query.isPlaceholderData && items.length === 0 && !isFiltered);
 
   return {
     // data
-    items: query.data?.items ?? [],
+    items,
     pageInfo: query.data,
-    isLoading: query.isLoading,
+    isLoading,
     isError: query.isError,
     error: query.error,
     isFetching: query.isFetching,
@@ -172,8 +188,10 @@ export function useDataGrid<T>(options: UseDataGridOptions) {
     setSearch,
     filters,
     setFilter,
+    clear,
     reset,
     activeFilterCount,
+    isFiltered,
     state: { page, pageSize, sorting, search, filters } satisfies DataGridState,
   };
 }

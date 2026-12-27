@@ -50,6 +50,8 @@ data-grid, auth, and audit instead of building parallel versions. Turn on capabi
 - **Permissions:** `feature.action` (lowercase, dot-separated; wildcards `feature.*`). One that acts on the
   whole app rather than one tenant's data (accounts, role definitions, app settings) gets `[HostPermission]`:
   with multi-tenancy on it applies only in the default tenant, so a customer tenant's Admin can't reach it.
+- **Giving roles:** an endpoint where somebody gives a role or a permission asks `GrantGuard` first
+  (`Features/Roles/GrantGuard.cs`), so nobody hands out more than they have. Assign with `ITenantRoleService`.
 - **Enums on the wire:** strings, never integers — `[JsonConverter(typeof(JsonStringEnumConverter<TEnum>))]`
   on the enum declaration, then use the enum type in DTOs and requests.
 - **Tests on the real engine:** the suite uses a temp SQLite file; `TEST_DATABASE=sqlserver` (LocalDB) or

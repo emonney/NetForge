@@ -10,7 +10,9 @@ namespace NetForge.Server.Features.Roles;
 /// </summary>
 public sealed class RoleOptionsProvider(RoleManager<IdentityRole> roles) : ISettingOptionsProvider
 {
-    public string Key => "roles";
+    public const string ProviderKey = "roles";
+
+    public string Key => ProviderKey;
 
     public async Task<IReadOnlyList<SettingOption>> GetOptionsAsync(CancellationToken ct)
     {

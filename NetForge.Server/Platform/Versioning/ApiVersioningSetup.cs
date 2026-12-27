@@ -7,12 +7,12 @@ namespace NetForge.Server.Platform.Versioning;
 /// whole existing surface keeps working unversioned, and a slice can opt a route group into explicit
 /// versioning the day it needs to — without a breaking rename or a Program.cs edit.
 ///
-/// Recipe (in a slice's <c>IFeatureEndpoints.Map</c>):
+/// Recipe (in a slice's <c>IFeatureEndpoints.Map</c>, here for an imaginary Projects):
 /// <code>
-/// var api = app.NewVersionedApi("Widgets");
-/// var v1 = api.MapGroup("/api/widgets").HasApiVersion(ApiVersioningSetup.V1);
+/// var api = app.NewVersionedApi("Projects");
+/// var v1 = api.MapGroup("/api/projects").HasApiVersion(ApiVersioningSetup.V1);
 /// v1.MapGet("", ListV1);
-/// // a future v2 lives side-by-side: api.MapGroup("/api/widgets").HasApiVersion(ApiVersioningSetup.V2)
+/// // a second version lives beside it: api.MapGroup("/api/projects").HasApiVersion(new ApiVersion(2, 0))
 /// </code>
 /// Clients select a version via the URL segment, the <c>X-Api-Version</c> header, or the
 /// <c>?api-version=</c> query string; responses advertise supported versions in <c>api-supported-versions</c>.

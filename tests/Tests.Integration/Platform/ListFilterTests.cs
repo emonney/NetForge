@@ -8,7 +8,7 @@ using Shouldly;
 
 namespace NetForge.Tests.Integration.Platform;
 
-/// <summary>Filters on dates, as they arrive in a list's address, all the way to the database.</summary>
+/// <summary>Filters, as they arrive in a list's address, all the way to the database.</summary>
 public sealed class ListFilterTests : IDisposable
 {
     private readonly TestDatabase _database = new();
@@ -47,29 +47,86 @@ public sealed class ListFilterTests : IDisposable
     [InlineData("soon", "due", "later", "never")] // not a day, so no filter
     public async Task A_day_can_be_compared(string filter, params string[] found)
     {
-        await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var db = new TaskContext(new DbContextOptionsBuilder<TaskContext>().UseSqlite(connection).Options);
-        await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        db.AddRange(new Chore("due", new DateOnly(2026, 12, 24)), new Chore("later", new DateOnly(2026, 12, 31)), new Chore("never", null));
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var items = await FindAsync(
+            new QuerySpec<Chore>().Allow("dueOn", c => c.DueOn), "dueOn", filter,
+            new Chore("due") { DueOn = new DateOnly(2026, 12, 24) },
+            new Chore("later") { DueOn = new DateOnly(2026, 12, 31) },
+            new Chore("never"));
 
-        var spec = new QuerySpec<Chore>().Allow("dueOn", c => c.DueOn).Allow("id", c => c.Id).DefaultSort("id");
-        var page = await db.Set<Chore>()
-            .ToPagedResultAsync(Where("dueOn", filter), spec, c => c.Id, TestContext.Current.CancellationToken);
-
-        page.Items.ShouldBe(found);
+        items.ShouldBe(found);
     }
+
+    [Theory]
+    [InlineData("done", "true", "b")]
+    [InlineData("done", "gt:false", "a", "b", "c")]
+    [InlineData("state", "gte:Paid", "a", "b", "c")]
+    [InlineData("state", "lt:Paid", "a", "b", "c")]
+    [InlineData("code", "gt:00000000-0000-0000-0000-000000000000", "a", "b", "c")]
+    [InlineData("code", "lte:00000000-0000-0000-0000-000000000000", "a", "b", "c")]
+    public async Task A_type_without_an_order_ignores_more_and_less(string field, string filter, params string[] found) =>
+        (await FindAsync(Kinds, field, filter, Chores)).ShouldBe(found);
+
+    [Theory]
+    [InlineData("paid", "b")]
+    [InlineData("1", "b")]
+    [InlineData("in:Open,Paid", "a", "b")]
+    [InlineData("in:Paid,Lost", "b")]
+    [InlineData("Paid,Sent", "a", "b", "c")] // together they make Closed, which nobody asked for
+    [InlineData("7", "a", "b", "c")]
+    public async Task An_enum_is_compared_with_one_of_its_values(string filter, params string[] found) =>
+        (await FindAsync(Kinds, "state", filter, Chores)).ShouldBe(found);
+
+    [Theory]
+    [InlineData("Home", "b")]
+    [InlineData("Home,Urgent", "c")]
+    public async Task Flags_can_be_combined(string filter, params string[] found) =>
+        (await FindAsync(Kinds, "tags", filter, Chores)).ShouldBe(found);
 
     public void Dispose() => _database.Dispose();
 
     private static PagedRequest Where(string field, string filter) => new(Filters: new Dictionary<string, string> { [field] = filter });
 
-    // No entity of the app has a day in it, and one of an app built on it may.
+    private static QuerySpec<Chore> Kinds => new QuerySpec<Chore>()
+        .Allow("done", c => c.Done).Allow("state", c => c.State).Allow("code", c => c.Code).Allow("tags", c => c.Tags);
+
+    private static Chore[] Chores =>
+    [
+        new("a"),
+        new("b") { Done = true, State = ChoreState.Paid, Tags = ChoreTags.Home, Code = Guid.NewGuid() },
+        new("c") { State = ChoreState.Closed, Tags = ChoreTags.Home | ChoreTags.Urgent, Code = Guid.NewGuid() },
+    ];
+
+    private static async Task<IReadOnlyList<string>> FindAsync(QuerySpec<Chore> spec, string field, string filter, params Chore[] chores)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var db = new TaskContext(new DbContextOptionsBuilder<TaskContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        db.AddRange(chores);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var page = await db.Set<Chore>().ToPagedResultAsync(
+            Where(field, filter), spec.Allow("id", c => c.Id).DefaultSort("id"), c => c.Id, TestContext.Current.CancellationToken);
+        return page.Items;
+    }
+
+    // No entity of the app has all of these types in it, and one of an app built on it may.
     private sealed class TaskContext(DbContextOptions<TaskContext> options) : DbContext(options)
     {
         protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.Entity<Chore>();
     }
 
-    private sealed record Chore(string Id, DateOnly? DueOn);
+    private sealed record Chore(string Id)
+    {
+        public DateOnly? DueOn { get; init; }
+        public bool Done { get; init; }
+        public ChoreState State { get; init; }
+        public ChoreTags Tags { get; init; }
+        public Guid Code { get; init; }
+    }
+
+    private enum ChoreState { Open = 0, Paid = 1, Sent = 2, Closed = 3 }
+
+    [Flags]
+    private enum ChoreTags { None = 0, Home = 1, Urgent = 2 }
 }

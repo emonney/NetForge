@@ -8,8 +8,8 @@ public sealed record EmailMessage(
     string? From = null);
 
 /// <summary>
-/// Email abstraction. The dev impl writes to the log with a loud NOT-SENT warning;
-/// the production MailKit/SMTP impl + Razor templates land in a later phase.
+/// Sends one email. Without a mail server in the configuration it's written to the log with a loud NOT-SENT warning
+/// (<see cref="DevConsoleEmailSender"/>), with one it goes out over SMTP (<see cref="SmtpEmailSender"/>).
 /// </summary>
 public interface IEmailSender
 {

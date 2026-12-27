@@ -14,9 +14,11 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
+  Inbox,
   LayoutGrid,
   Rows3,
   Search,
+  SearchX,
   SlidersHorizontal,
   Star,
   X,
@@ -308,12 +310,23 @@ export function DataGrid<T>({
         <div className="rounded-lg border">
           <ErrorState error={grid.error} onRetry={() => grid.refetch()} />
         </div>
-      ) : grid.items.length === 0 ? (
+      ) : grid.isLoading || !grid.pageInfo ? null : grid.items.length === 0 ? (
         <div className="rounded-lg border">
-          {empty ? (
+          {grid.isFiltered ? (
+            <EmptyState
+              icon={SearchX}
+              title={t('grid.noMatchTitle')}
+              description={t('grid.noMatchDesc')}
+              action={
+                <Button variant="outline" size="sm" onClick={grid.clear}>
+                  {t('grid.clearAll')}
+                </Button>
+              }
+            />
+          ) : empty ? (
             <EmptyState icon={empty.icon} title={empty.title} description={empty.description} action={empty.action} />
           ) : (
-            <EmptyState icon={Search} title={t('grid.emptyTitle')} description={t('grid.emptyDesc')} />
+            <EmptyState icon={Inbox} title={t('grid.emptyTitle')} description={t('grid.emptyDesc')} />
           )}
         </div>
       ) : isCards ? (

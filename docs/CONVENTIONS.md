@@ -98,7 +98,7 @@ Auditing is **not** a filter: the EF `AuditInterceptor` records every write auto
 | DI bindings for a slice | `IServiceRegistrar` (reflection-discovered) |
 | Soft delete | add `ISoftDeletable` → global `!IsDeleted` filter; `IgnoreQueryFilters([QueryFilters.SoftDelete])` to reach deleted |
 | Tenant scoping | add `ITenantScoped` → global `WHERE TenantId = current`; read via `ITenantContext.TenantId` |
-| Per-tenant role assignment | `ITenantRoleService` — **never** write `AspNetUserRoles` directly |
+| Per-tenant role assignment | `ITenantRoleService` — **never** write `AspNetUserRoles` directly. When somebody gives it by hand, `GrantGuard.EnsureCanGiveAsync(role, tenantId)` first: nobody gives more than they have |
 | Platform-wide permission | `[HostPermission]` on the constant/class → applies only in the default tenant; `*` elsewhere = that tenant's permissions |
 | An organisation hierarchy | [RECIPES #23](RECIPES.md#23-model-an-organisation-hierarchy-org-unit-tree): a slash-terminated materialised path, changed only by one service |
 | Optimistic concurrency | `Guid RowVersion` `.IsConcurrencyToken()` → catch `DbUpdateConcurrencyException` → `ConflictException` |

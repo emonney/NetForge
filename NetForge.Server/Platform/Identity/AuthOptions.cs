@@ -1,8 +1,8 @@
 namespace NetForge.Server.Platform.Identity;
 
 /// <summary>
-/// Active authentication scheme. Cookie is the default; Bearer is registered but inactive
-/// until a dev flips <see cref="AuthOptions.Scheme"/> (see CLAUDE.md "Bearer-mode auth").
+/// The authentication scheme. Everybody signs in with the cookie: nothing reads <see cref="AuthOptions.Scheme"/>, and no
+/// endpoint issues a bearer token.
 /// </summary>
 public enum AuthScheme
 {

@@ -85,6 +85,7 @@ user-secrets while you develop (they're read in Development only), **never commi
 | `Database:Provider` | `sqlite` | Active EF Core provider: `sqlite`, `postgres`, or `sqlserver`. See [§3.2](#32-database-providers). |
 | `App:ProductName` | `NetForge` | Branding shown in emails and the UI. |
 | `App:ClientUrl` | (empty) | The app's public address, used for links in emails and to come back from an OAuth provider. **Set it in production.** Without it, the server sends emails with links only in Development, or when `AllowedHosts` names your hosts. Otherwise sign-up, password reset and invitations answer with an error (`APP_ADDRESS_MISSING`), and the log has a warning at startup. |
+| `App:TrustedProxies` | (empty) | The proxies in front of the app, as addresses or networks (`10.0.0.5, 10.1.0.0/16`). The visitor's address and scheme are taken from them, which rate limits, sessions and the audit log rely on. A proxy on the same machine needs no entry. |
 | `App:BrandColor` | scaffold brand | Accent colour for transactional emails (any CSS colour); neutral fallback if unusable. |
 | `Auth:Scheme` | `Cookie` | Not read by the server: sign-in is always by cookie. See [§4.7](#47-cookie-sign-in). |
 | `Auth:RequireConfirmedEmail` | `true` | Require email confirmation before sign-in. |
@@ -217,6 +218,7 @@ site's factory reset) to seed again.
 - Configure `Email:*` so confirmation / reset emails actually send.
 - Set `App:ClientUrl` to the app's public address. Links in emails start with it, and without it sign-up,
   password reset and invitations answer with an error.
+- Behind a proxy on another machine, name it in `App:TrustedProxies`.
 - If webhooks go to receivers on your own network, or this server reaches the internet through a proxy there,
   set `Webhooks:AllowPrivateNetworks` to `true`.
 - Provide OAuth credentials for any providers you want visible.
@@ -232,7 +234,9 @@ verified in light, dark, and mobile.
 ### 4.1 Register & confirm email
 `/register` creates an account and sends a confirmation link (in dev: to the server log). Until the
 address is confirmed, sign-in is blocked (when `RequireConfirmedEmail` is on). A "resend confirmation"
-path is included. Account enumeration is avoided — responses don't reveal whether an email exists.
+path is included. Account enumeration is avoided: registering, signing in and asking for a link answer the same
+whether or not the address has an account, and emails go out after the answer. Registering with an address that
+has an account emails its owner instead.
 
 New sign-ups are granted a **default role** so their first sign-in lands on a usable app instead of an
 empty shell. The role is the `Account.DefaultRole` setting (in **Admin → Settings → Account**), which
@@ -247,7 +251,8 @@ invitation to a tenant, who gets an account by signing in through Google or GitH
 
 ### 4.2 Sign in / out
 `/login` with email + password, optional **Remember me** (persistent vs session cookie). Failed
-attempts count toward lockout (5 attempts → 15-minute lockout).
+attempts count toward lockout (5 attempts → 15-minute lockout). The message after a failed attempt is the same for
+a wrong password, an unknown address and a locked account; administrators see the lock in **Users**.
 
 ### 4.3 Forgot / reset / change password
 `/forgot-password` emails a reset link; `/reset-password` completes it. Signed-in users change their
@@ -324,6 +329,8 @@ A first-class permission system with a **wildcard policy provider** — administ
 ### 6.3 Safety rails
 - The built-in **Admin** role can't be renamed or deleted.
 - You can't lock, delete, or change the roles of **your own** account (no self-lockout).
+- You can't give more than you have: roles and permissions that go beyond your own are greyed out, on every
+  screen that hands them out. What the default role holds can be given by anyone who may edit users.
 - The UI only offers actions you're permitted to take — but the **API enforces every check
   regardless** (a hidden button is convenience, not a security boundary). Unauthenticated calls get
   `401`; authenticated-but-unauthorized calls get `403`.
@@ -601,6 +608,11 @@ A request can only name a tenant that exists — an unmapped host or a label/seg
 tenant's id names none and falls back to the signed-in user's tenant (or the default), so
 `demo.example.com` never invents a tenant called `demo`. The setting is validated at startup: a misspelt
 strategy, or `Host` with an empty map, fails the boot with a message saying why.
+
+With `Host` or `Subdomain`, a tenant's own address decides where people work: a member of it works in that tenant
+whatever they last switched to (the switcher lists only that one), and anyone else can't sign in there. An address that
+names no tenant, or the default one, is the platform's own: everybody signs in there and switches between their tenants.
+Set `App:ClientUrl` to it, since emailed links lead there, and register each tenant's callback address with your OAuth providers.
 
 ### 8.12 Polish & differentiators
 - **Install as an app (PWA)** — on a supported browser, NetForge offers an **Install** banner; once

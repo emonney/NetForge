@@ -12,6 +12,8 @@ public interface ISettingService
     /// <summary>Resolves a value walking User → Tenant → App → registered default.</summary>
     Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default);
 
+    /// <summary>Stores a value for one scope. <paramref name="scopeId"/> is the user or tenant it belongs to.</summary>
+    /// <exception cref="ArgumentException">User or tenant scope without a <paramref name="scopeId"/>.</exception>
     Task SetAsync<T>(
         string key, T value, SettingScope scope, string? scopeId = null,
         CancellationToken cancellationToken = default);
@@ -50,6 +52,9 @@ public sealed class SettingService(
         string key, T value, SettingScope scope, string? scopeId = null,
         CancellationToken cancellationToken = default)
     {
+        if (scope != SettingScope.App && string.IsNullOrEmpty(scopeId))
+            throw new ArgumentException($"A {scope} setting needs the id of the {scope.ToString().ToLowerInvariant()} it's for.", nameof(scopeId));
+
         var json = JsonSerializer.Serialize(value);
         var updatedBy = httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
 

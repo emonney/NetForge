@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NetForge.Server.Data;
 using NetForge.Server.Features.Auth;
+using NetForge.Server.Features.Roles;
 using NetForge.Server.Platform;
 using NetForge.Server.Platform.Authorization;
 using NetForge.Server.Platform.Email;
@@ -20,8 +21,8 @@ namespace NetForge.Server.Features.Users;
 /// <summary>
 /// User administration: list/search, role assignment, lock/unlock, delete. Every state-changing
 /// action refuses to target the requesting admin's own account — you can't lock, delete, or
-/// de-role yourself into a lockout. Locking rotates the security stamp so live sessions die within
-/// the cookie's 1-minute validation window.
+/// de-role yourself into a lockout. Nobody gives a role that can do more than they can (<see cref="GrantGuard"/>).
+/// Locking rotates the security stamp so live sessions die within the cookie's 1-minute validation window.
 /// </summary>
 public sealed class UserEndpoints : IFeatureEndpoints
 {
@@ -86,12 +87,15 @@ public sealed class UserEndpoints : IFeatureEndpoints
 
     private static async Task<IResult> Create(
         CreateUserRequest req, UserManager<AppUser> users, RoleManager<IdentityRole> roles, IEmailSender email,
-        ISettingService settings, ITenantContext tenant, ITenantRoleService tenantRoles, IEventBus bus,
+        ISettingService settings, ITenantContext tenant, ITenantRoleService tenantRoles, GrantGuard grants, IEventBus bus,
         IOptions<AppOptions> appOptions, HttpContext http, CancellationToken ct)
     {
         // The invitation is a "set your password" link, so it's skipped when the admin set a temporary password.
         var hasPassword = !string.IsNullOrEmpty(req.Password);
         var inviteAddress = req.SendInvite && !hasPassword ? AuthUrls.EmailBaseUrl(http, appOptions.Value) : null;
+
+        var given = await roles.FindAllByNameAsync(req.Roles ?? []);
+        await grants.EnsureCanGiveAsync(userId: string.Empty, given, tenant.TenantId, ct);
 
         var user = new AppUser
         {
@@ -104,21 +108,10 @@ public sealed class UserEndpoints : IFeatureEndpoints
         Throw(hasPassword ? await users.CreateAsync(user, req.Password!) : await users.CreateAsync(user));
 
         // Roles: an explicit set if given, otherwise the configured default role (same as self-registration).
-        if (req.Roles is { Count: > 0 })
-        {
-            var roleIds = new List<string>(req.Roles.Count);
-            foreach (var name in req.Roles.Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                var role = await roles.FindByNameAsync(name)
-                    ?? throw new BadRequestException($"Role '{name}' does not exist.");
-                roleIds.Add(role.Id);
-            }
-            await tenantRoles.SetRoleIdsAsync(user.Id, tenant.TenantId, roleIds);
-        }
+        if (given.Count > 0)
+            await tenantRoles.SetRoleIdsAsync(user.Id, tenant.TenantId, given.ConvertAll(r => r.Id), ct);
         else
-        {
             await AuthEndpoints.AssignDefaultRoleAsync(user, tenant.TenantId, settings, roles, tenantRoles, ct);
-        }
 
         if (inviteAddress is not null)
         {
@@ -135,7 +128,7 @@ public sealed class UserEndpoints : IFeatureEndpoints
 
     private static async Task<IResult> UpdateUser(
         string id, UpdateUserRequest req, UserManager<AppUser> users,
-        ITenantContext tenant, ITenantRoleService tenantRoles, HttpContext http)
+        ITenantContext tenant, ITenantRoleService tenantRoles, GrantGuard grants, HttpContext http, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(id) ?? throw new NotFoundException("User", id);
 
@@ -144,6 +137,8 @@ public sealed class UserEndpoints : IFeatureEndpoints
         var newEmail = req.Email.Trim();
         if (!string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
         {
+            if (user.Id != SelfId(http)) await grants.EnsureCanHandOverAsync(user, ct);
+
             // Changing the email moves the username too (the app keeps them equal) and re-requires
             // confirmation (SetEmailAsync clears EmailConfirmed) — the admin can re-verify if they vouch.
             Throw(await users.SetUserNameAsync(user, newEmail));
@@ -220,26 +215,20 @@ public sealed class UserEndpoints : IFeatureEndpoints
 
     private static async Task<IResult> UpdateRoles(
         string id, UpdateUserRolesRequest req, UserManager<AppUser> users, RoleManager<IdentityRole> roles,
-        ITenantContext tenant, ITenantRoleService tenantRoles, IEventBus bus, HttpContext http)
+        ITenantContext tenant, ITenantRoleService tenantRoles, GrantGuard grants, IEventBus bus, HttpContext http, CancellationToken ct)
     {
         var user = await RequireOther(id, users, http, "change your own roles");
 
-        var target = req.Roles.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var roleIds = new List<string>(target.Length);
-        foreach (var name in target)
-        {
-            var role = await roles.FindByNameAsync(name)
-                ?? throw new BadRequestException($"Role '{name}' does not exist.");
-            roleIds.Add(role.Id);
-        }
+        var target = await roles.FindAllByNameAsync(req.Roles);
+        await grants.EnsureCanGiveAsync(user.Id, target, tenant.TenantId, ct);
 
         // Role assignment is per-tenant: write to TenantUserRole for the current tenant (the "default"
         // tenant in single-tenant mode), not the global AspNetUserRoles.
-        await tenantRoles.SetRoleIdsAsync(user.Id, tenant.TenantId, roleIds);
+        await tenantRoles.SetRoleIdsAsync(user.Id, tenant.TenantId, target.ConvertAll(r => r.Id), ct);
 
         // Roles changed → permissions changed; rotate the stamp so the member's principal refreshes.
         await users.UpdateSecurityStampAsync(user);
-        await bus.PublishAsync(UserWebhookEvents.RolesChanged, new { userId = user.Id, user.Email, roles = target });
+        await bus.PublishAsync(UserWebhookEvents.RolesChanged, new { userId = user.Id, user.Email, roles = target.ConvertAll(r => r.Name) });
         return Results.Ok(await ToDtoAsync(user, tenantRoles, tenant.TenantId, SelfId(http), DateTimeOffset.UtcNow));
     }
 

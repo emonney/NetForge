@@ -1,6 +1,6 @@
 import { meta } from './meta';
 
-// Canonical route shape. Copy this folder to src/routes/(app)/{domain}/ and rename.
+// Canonical route shape. Copy this folder to src/pages/(app)/{domain}/ and rename.
 // Underscore-prefixed folders are ignored by the router — pure copy-source scaffolding,
 // mirroring the backend's _Template rule.
 //

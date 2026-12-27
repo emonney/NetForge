@@ -100,15 +100,22 @@ function CreateUserForm({ onClose }: { onClose: () => void }) {
           <ul className="max-h-40 overflow-y-auto rounded-lg border p-1">
             {roles.data?.map((role) => (
               <li key={role.id}>
-                <label className="hover:bg-muted/40 flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm">
-                  <Checkbox checked={selectedRoles.has(role.name)} onCheckedChange={(v) => toggleRole(role.name, v === true)} />
+                <label className="hover:bg-muted/40 flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-60">
+                  <Checkbox
+                    checked={selectedRoles.has(role.name)}
+                    disabled={!role.canGive}
+                    onCheckedChange={(v) => toggleRole(role.name, v === true)}
+                    className="disabled:opacity-100"
+                  />
                   {role.name}
                 </label>
               </li>
             ))}
           </ul>
         )}
-        <p className="text-muted-foreground text-xs">{t('users.rolesHint')}</p>
+        <p className="text-muted-foreground text-xs">
+          {t('users.rolesHint')} {roles.data?.some((role) => !role.canGive) && t('roles.cantGiveHint')}
+        </p>
       </div>
 
       <label className="flex items-center justify-between gap-3">

@@ -88,7 +88,7 @@ public static class RateLimitSetup
     }
 
     // Per-user when signed in so one tenant on a shared NAT can't exhaust the bucket for everyone;
-    // anonymous calls fall back to the client IP. Behind a proxy this needs ForwardedHeaders in prod.
+    // anonymous calls fall back to the client IP. Behind a proxy that takes App:TrustedProxies.
     private static string PartitionKey(HttpContext http) =>
         http.User.FindFirstValue(ClaimTypes.NameIdentifier) is { Length: > 0 } userId ? $"user:{userId}" : IpKey(http);
 

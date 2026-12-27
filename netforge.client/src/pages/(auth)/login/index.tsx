@@ -9,6 +9,7 @@ import { Loader2, FlaskConical } from 'lucide-react';
 
 import { authApi } from '@/lib/api/auth';
 import { applyApiErrorToForm, type FormBannerState } from '@/lib/api/form-errors';
+import { appPath } from '@/lib/app-path';
 import { isApiError } from '@/lib/problem';
 import { useStartSession } from '@/hooks/use-auth';
 import { useDocumentTitle } from '@/hooks/use-document-title';
@@ -28,7 +29,7 @@ export default function LoginPage() {
   useDocumentTitle(meta.title);
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const returnUrl = safeReturn(params.get('returnUrl'));
+  const returnUrl = appPath(params.get('returnUrl')) ?? '/';
   const startSession = useStartSession();
 
   const schema = useMemo(
@@ -189,8 +190,4 @@ export default function LoginPage() {
       )}
     </div>
   );
-}
-
-function safeReturn(value: string | null): string {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/';
 }
