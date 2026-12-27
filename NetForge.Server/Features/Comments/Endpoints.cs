@@ -17,7 +17,8 @@ namespace NetForge.Server.Features.Comments;
 /// record: reading, posting, and looking up people to mention all need the permission that reading the
 /// record needs (its <see cref="CommentTarget"/>), and the record must exist in the caller's tenant. Deleting
 /// is allowed for the author or anyone with <c>comments.moderate</c>. <c>@mentions</c> notify the named
-/// members of this tenant (by display name, username, or email local-part) with a deep link to the record.
+/// members of this tenant (by display name, username, or email local-part) with a deep link to the record;
+/// somebody who can't read the record learns that they were mentioned, and nothing of what was said.
 /// </summary>
 public sealed partial class CommentEndpoints : IFeatureEndpoints
 {

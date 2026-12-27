@@ -58,6 +58,17 @@ public sealed class UnauthorizedException : DomainException
     public override string Code { get; }
 }
 
+/// <summary>
+/// A request that has to send an email with a link, on an app that doesn't know its own public address (503).
+/// Not the caller's mistake, but unlike other server errors the message says what to do about it.
+/// </summary>
+public sealed class AppAddressMissingException()
+    : DomainException("This app can't send emails with links yet, because its public address isn't set. An administrator has to set App:ClientUrl.")
+{
+    public override int Status => StatusCodes.Status503ServiceUnavailable;
+    public override string Code => "APP_ADDRESS_MISSING";
+}
+
 public sealed class ValidationException : DomainException
 {
     public ValidationException(

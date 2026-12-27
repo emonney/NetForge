@@ -63,7 +63,10 @@ export default function LoginPage() {
     onError: (error) => setBanner(applyApiErrorToForm(error, form.setError, ['email', 'password'])),
   });
 
-  const resend = useMutation({ mutationFn: authApi.resendConfirmation });
+  const resend = useMutation({
+    mutationFn: authApi.resendConfirmation,
+    onError: (error) => setBanner(applyApiErrorToForm(error, form.setError, ['email'])),
+  });
   const needsConfirmation = isApiError(login.error) && login.error.code === 'EMAIL_NOT_CONFIRMED';
 
   const onSubmit = form.handleSubmit((values) => {

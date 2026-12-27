@@ -1127,6 +1127,8 @@
       "locked": "This account is temporarily locked. Try again later.",
       "confirm_first": "Confirm your email address before signing in this way. The link is in your inbox.",
       "link_first": "An account with that address already exists. Sign in to it with your password first, then connect this provider in your profile.",
+      "registration_closed": "Registration is closed. Ask an administrator for an account.",
+      "app_address_missing": "This app can't send emails yet, because its public address isn't set. Tell an administrator.",
       "generic": "Sign-in failed. Please try again."
     },
     "oauth": {

@@ -109,6 +109,7 @@ public sealed class AuthEndpoints : IFeatureEndpoints
     {
         if (await settings.GetAsync<bool>(AccountSettings.AllowRegistration, ct) is false)
             throw new ForbiddenException("Registration is currently disabled. Contact an administrator for an invitation.");
+        var address = AuthUrls.EmailBaseUrl(http, appOptions.Value);
 
         var user = new AppUser { UserName = req.Email, Email = req.Email, DisplayName = req.DisplayName };
         var result = await users.CreateAsync(user, req.Password);
@@ -119,7 +120,7 @@ public sealed class AuthEndpoints : IFeatureEndpoints
 
         var token = await users.GenerateEmailConfirmationTokenAsync(user);
         await AuthEmails.SendEmailConfirmationAsync(
-            email, user, token, AuthUrls.ClientBaseUrl(http, appOptions.Value), appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
+            email, user, token, address, appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
 
         return Results.Ok(new { message = "Account created. Check your email to confirm your address." });
     }
@@ -166,12 +167,13 @@ public sealed class AuthEndpoints : IFeatureEndpoints
         ResendConfirmationRequest req, UserManager<AppUser> users, IEmailSender email,
         IOptions<AppOptions> appOptions, HttpContext http, CancellationToken ct)
     {
+        var address = AuthUrls.EmailBaseUrl(http, appOptions.Value); // before the lookup: the same answer for every address
         var user = await users.FindByEmailAsync(req.Email);
         if (user is { EmailConfirmed: false })
         {
             var token = await users.GenerateEmailConfirmationTokenAsync(user);
             await AuthEmails.SendEmailConfirmationAsync(
-                email, user, token, AuthUrls.ClientBaseUrl(http, appOptions.Value), appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
+                email, user, token, address, appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
         }
 
         // Never reveal whether the email exists or its confirmation state.
@@ -210,12 +212,13 @@ public sealed class AuthEndpoints : IFeatureEndpoints
         ForgotPasswordRequest req, UserManager<AppUser> users, IEmailSender email,
         IOptions<AppOptions> appOptions, HttpContext http, CancellationToken ct)
     {
+        var address = AuthUrls.EmailBaseUrl(http, appOptions.Value); // before the lookup: the same answer for every address
         var user = await users.FindByEmailAsync(req.Email);
         if (user is not null)
         {
             var token = await users.GeneratePasswordResetTokenAsync(user);
             await AuthEmails.SendPasswordResetAsync(
-                email, user, token, AuthUrls.ClientBaseUrl(http, appOptions.Value), appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
+                email, user, token, address, appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
         }
 
         // Constant response regardless of existence — no account enumeration.

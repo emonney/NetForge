@@ -2,8 +2,8 @@ namespace NetForge.Server.Platform;
 
 /// <summary>
 /// App-wide identity/branding bound from the "App" configuration section. <see cref="ClientUrl"/>
-/// is the public SPA origin used to build links in outgoing emails; when null we fall back to the
-/// incoming request's origin (correct in production where SPA + API share an origin).
+/// is the public SPA origin used to build links in outgoing emails. Without it an email takes the address of the
+/// request, where that can be relied on, and isn't sent where it can't (AuthUrls.EmailBaseUrl).
 /// </summary>
 public sealed class AppOptions
 {

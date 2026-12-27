@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 {
     private readonly ITenantContext _tenant = tenant;
 
+
     // Read live per query — NOT captured in the constructor. The DbContext can be constructed before the
     // tenant is resolved (e.g. during cookie/session validation in UseAuthentication, which queries the
     // DB), so capturing tenant.TenantId in the ctor would freeze the filter to "default" for the whole

@@ -30,14 +30,16 @@ public sealed class LoggingTests(CustomWebApplicationFactory factory)
     }
 
     [Theory]
-    [InlineData("", 1)]
-    [InlineData("https://app.example.com", 0)]
-    public async Task Starting_without_a_public_address_warns_once(string clientUrl, int warnings)
+    [InlineData("", "*", 1)]
+    [InlineData("", "app.example.com", 0)] // then it's the address people come in on
+    [InlineData("https://app.example.com", "*", 0)]
+    public async Task Starting_without_a_public_address_warns_once(string clientUrl, string allowedHosts, int warnings)
     {
         var log = new LogCapture();
         await using var host = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("App:ClientUrl", clientUrl);
+            builder.UseSetting("AllowedHosts", allowedHosts);
             log.AddTo(builder);
         });
         using var client = host.CreateClient();

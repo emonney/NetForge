@@ -94,7 +94,7 @@ Auditing is **not** a filter: the EF `AuditInterceptor` records every write auto
 | Audit trail | `IAuditService` / the EF audit interceptor; read back with `<AuditTimeline entityType entityId>` |
 | Discussion + `@mentions` | `<Comments entityType entityId>` + declare the record as a `CommentTarget` (`ICommentTargetProvider`, with its read permission) — undeclared types have no thread |
 | Outgoing webhook event | declare on a `*WebhookEvents` class → `IEventBus.PublishAsync("entity.event", payload)` |
-| Background job | `_jobs.Enqueue(...)` (one-off) or `[RecurringJob("cron", Id=…)]` on a `static` method |
+| Background job | `db.AfterCommit(() => _jobs.Enqueue(...))` (one-off, from a write handler) or `[RecurringJob("cron", Id=…)]` on a `static` method |
 | DI bindings for a slice | `IServiceRegistrar` (reflection-discovered) |
 | Soft delete | add `ISoftDeletable` → global `!IsDeleted` filter; `IgnoreQueryFilters([QueryFilters.SoftDelete])` to reach deleted |
 | Tenant scoping | add `ITenantScoped` → global `WHERE TenantId = current`; read via `ITenantContext.TenantId` |

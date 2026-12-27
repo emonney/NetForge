@@ -50,7 +50,7 @@ export default function RegisterPage() {
 
   const register = useMutation({
     mutationFn: authApi.register,
-    onError: (error) => setBanner(applyApiErrorToForm(error, form.setError, ['email', 'password'])),
+    onError: (error) => setBanner(applyApiErrorToForm(error, form.setError, ['displayName', 'email', 'password'])),
   });
 
   const onSubmit = form.handleSubmit((values) => {

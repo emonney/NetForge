@@ -1127,6 +1127,8 @@
       "locked": "Ce compte est temporairement verrouillé. Réessayez plus tard.",
       "confirm_first": "Confirmez votre adresse e-mail avant de vous connecter de cette façon. Le lien est dans votre boîte de réception.",
       "link_first": "Un compte avec cette adresse existe déjà. Connectez-vous d'abord avec votre mot de passe, puis associez ce fournisseur dans votre profil.",
+      "registration_closed": "Les inscriptions sont fermées. Demandez un compte à un administrateur.",
+      "app_address_missing": "Cette application ne peut pas encore envoyer d'e-mails, car son adresse publique n'est pas définie. Prévenez un administrateur.",
       "generic": "Échec de la connexion. Veuillez réessayer."
     },
     "oauth": {

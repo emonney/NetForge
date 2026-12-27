@@ -89,6 +89,10 @@ public sealed class UserEndpoints : IFeatureEndpoints
         ISettingService settings, ITenantContext tenant, ITenantRoleService tenantRoles, IEventBus bus,
         IOptions<AppOptions> appOptions, HttpContext http, CancellationToken ct)
     {
+        // The invitation is a "set your password" link, so it's skipped when the admin set a temporary password.
+        var hasPassword = !string.IsNullOrEmpty(req.Password);
+        var inviteAddress = req.SendInvite && !hasPassword ? AuthUrls.EmailBaseUrl(http, appOptions.Value) : null;
+
         var user = new AppUser
         {
             UserName = req.Email,
@@ -97,7 +101,6 @@ public sealed class UserEndpoints : IFeatureEndpoints
             EmailConfirmed = req.EmailConfirmed,
         };
 
-        var hasPassword = !string.IsNullOrEmpty(req.Password);
         Throw(hasPassword ? await users.CreateAsync(user, req.Password!) : await users.CreateAsync(user));
 
         // Roles: an explicit set if given, otherwise the configured default role (same as self-registration).
@@ -117,12 +120,11 @@ public sealed class UserEndpoints : IFeatureEndpoints
             await AuthEndpoints.AssignDefaultRoleAsync(user, tenant.TenantId, settings, roles, tenantRoles, ct);
         }
 
-        // Invite: email a "set your password" link (the reset-password flow). Skipped when a temp password was set.
-        if (req.SendInvite && !hasPassword)
+        if (inviteAddress is not null)
         {
             var token = await users.GeneratePasswordResetTokenAsync(user);
             await AuthEmails.SendPasswordResetAsync(
-                email, user, token, AuthUrls.ClientBaseUrl(http, appOptions.Value),
+                email, user, token, inviteAddress,
                 appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
         }
 
@@ -171,12 +173,13 @@ public sealed class UserEndpoints : IFeatureEndpoints
         string id, UserManager<AppUser> users, IEmailSender email, IOptions<AppOptions> appOptions,
         HttpContext http, CancellationToken ct)
     {
+        var address = AuthUrls.EmailBaseUrl(http, appOptions.Value);
         var user = await users.FindByIdAsync(id) ?? throw new NotFoundException("User", id);
         if (user.EmailConfirmed) throw new BadRequestException("This user's email is already confirmed.");
 
         var token = await users.GenerateEmailConfirmationTokenAsync(user);
         await AuthEmails.SendEmailConfirmationAsync(
-            email, user, token, AuthUrls.ClientBaseUrl(http, appOptions.Value),
+            email, user, token, address,
             appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
         return Results.Ok(new { message = "A confirmation link has been sent." });
     }
@@ -205,11 +208,12 @@ public sealed class UserEndpoints : IFeatureEndpoints
         string id, UserManager<AppUser> users, IEmailSender email, IOptions<AppOptions> appOptions,
         HttpContext http, CancellationToken ct)
     {
+        var address = AuthUrls.EmailBaseUrl(http, appOptions.Value); // before anyone is signed out
         var user = await users.FindByIdAsync(id) ?? throw new NotFoundException("User", id);
         await users.UpdateSecurityStampAsync(user);
         var token = await users.GeneratePasswordResetTokenAsync(user);
         await AuthEmails.SendPasswordResetAsync(
-            email, user, token, AuthUrls.ClientBaseUrl(http, appOptions.Value),
+            email, user, token, address,
             appOptions.Value.ProductName, appOptions.Value.BrandColor, ct);
         return Results.Ok(new { message = "A password reset link has been sent." });
     }

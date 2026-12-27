@@ -12,6 +12,10 @@ namespace NetForge.Server.Platform.Pagination;
 /// </summary>
 public static class QueryableExtensions
 {
+    // A date without an offset means UTC, whatever time zone the server is in. One with an offset is converted to it,
+    // because PostgreSQL takes no other.
+    private const DateTimeStyles AsUtc = DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal;
+
     private static readonly HashSet<string> KnownOps = new(StringComparer.OrdinalIgnoreCase)
         { "eq", "ne", "gt", "gte", "lt", "lte", "in", "nin", "contains", "startswith", "endswith" };
 
@@ -212,9 +216,10 @@ public static class QueryableExtensions
             if (targetType.IsEnum) return Enum.Parse(targetType, raw, ignoreCase: true);
             if (targetType == typeof(bool)) return bool.Parse(raw);
             if (targetType == typeof(DateTime))
-                return DateTime.Parse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+                return DateTime.Parse(raw, CultureInfo.InvariantCulture, AsUtc);
             if (targetType == typeof(DateTimeOffset))
-                return DateTimeOffset.Parse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+                return DateTimeOffset.Parse(raw, CultureInfo.InvariantCulture, AsUtc);
+            if (targetType == typeof(DateOnly)) return DateOnly.Parse(raw, CultureInfo.InvariantCulture);
             return Convert.ChangeType(raw, targetType, CultureInfo.InvariantCulture);
         }
         catch

@@ -1127,6 +1127,8 @@
       "locked": "Dieses Konto ist vorübergehend gesperrt. Versuche es später erneut.",
       "confirm_first": "Bestätige deine E-Mail-Adresse, bevor du dich so anmeldest. Den Link findest du in deinem Postfach.",
       "link_first": "Ein Konto mit dieser Adresse gibt es bereits. Melde dich zuerst mit deinem Passwort an und verbinde diesen Anbieter dann in deinem Profil.",
+      "registration_closed": "Die Registrierung ist geschlossen. Bitte einen Administrator um ein Konto.",
+      "app_address_missing": "Diese App kann noch keine E-Mails senden, weil ihre öffentliche Adresse nicht eingestellt ist. Sag einem Administrator Bescheid.",
       "generic": "Anmeldung fehlgeschlagen. Bitte versuche es erneut."
     },
     "oauth": {

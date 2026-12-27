@@ -364,6 +364,9 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Settings of the live server: sooner or later there's a password in it
+appsettings.Production.json
+
 # NetForge local dev database (SQLite)
 App_Data/
 *.db

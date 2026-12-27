@@ -33,6 +33,9 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public const string LoginEmail = "integration-admin@netforge.test";
     public const string LoginPassword = "IntegrationP@ss1";
 
+    /// <summary>The app's public address, as a deployed app has it configured. Links in emails start with it.</summary>
+    public const string ClientUrl = "https://app.netforge.test";
+
     private readonly TestDatabase _database = new();
     private readonly string _hangfirePath = Path.Combine(Path.GetTempPath(), $"netforge-test-hangfire-{Guid.NewGuid():N}.db");
     private readonly AppErrors _appErrors = new();
@@ -55,6 +58,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
          */
         builder.UseSetting("Database:Provider", TestDatabase.Provider);
         builder.UseSetting("ConnectionStrings:Default", _database.ConnectionString);
+        builder.UseSetting("App:ClientUrl", ClientUrl);
 
         builder.ConfigureTestServices(services =>
         {

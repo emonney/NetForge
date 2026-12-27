@@ -354,8 +354,11 @@ Reading needs nothing extra: `GetAsync` looks for the user's value, then the ten
 **One-off** (enqueue from a handler):
 
 ```csharp
-_jobs.Enqueue(() => ProjectReports.GenerateAsync(projectId, CancellationToken.None));
+db.AfterCommit(() => jobs.Enqueue(() => ProjectReports.GenerateAsync(projectId, CancellationToken.None)));
 ```
+
+`db.AfterCommit` waits until the transaction of `TransactionFilter` is committed, and does nothing if it's rolled
+back. Queued directly, the job can start before the project it's about can be read. Without a transaction, it runs at once.
 
 **Recurring** — `[RecurringJob("cron")]` on a `static` method; it's auto-scheduled at startup:
 

@@ -79,7 +79,6 @@ public static class RateLimitSetup
             Status = StatusCodes.Status429TooManyRequests,
             Title = "Too Many Requests",
             Detail = "You've sent too many requests in a short period. Please slow down and try again shortly.",
-            Type = "https://docs.netforge.dev/errors/rate-limited",
             Instance = http.Request.Path,
         };
         problem.Extensions["code"] = "RATE_LIMITED";

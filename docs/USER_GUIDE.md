@@ -73,7 +73,7 @@ can immediately explore every screen, including **Administration** (`/admin`).
 ## 3. Configuration
 
 All settings live in `NetForge.Server/appsettings.json`, with `appsettings.Development.json` overriding
-for local runs and `appsettings.Production.json` (or **environment variables**) for deploys. Anything
+for local runs and `appsettings.Production.json` (which Git ignores, or **environment variables**) for deploys. Anything
 secret — passwords, client secrets, SMTP keys — belongs in environment variables in production and in
 user-secrets while you develop (they're read in Development only), **never committed**.
 
@@ -84,7 +84,7 @@ user-secrets while you develop (they're read in Development only), **never commi
 | `ConnectionStrings:Default` | SQLite `App_Data/netforge.db` | EF Core connection string. Must match `Database:Provider`. |
 | `Database:Provider` | `sqlite` | Active EF Core provider: `sqlite`, `postgres`, or `sqlserver`. See [§3.2](#32-database-providers). |
 | `App:ProductName` | `NetForge` | Branding shown in emails and the UI. |
-| `App:ClientUrl` | (empty) | The app's public address, used for links in emails and to come back from an OAuth provider. Empty = the address each request came in on; outside Development the server then logs a warning at startup. **Set it in production.** |
+| `App:ClientUrl` | (empty) | The app's public address, used for links in emails and to come back from an OAuth provider. **Set it in production.** Without it, the server sends emails with links only in Development, or when `AllowedHosts` names your hosts. Otherwise sign-up, password reset and invitations answer with an error (`APP_ADDRESS_MISSING`), and the log has a warning at startup. |
 | `App:BrandColor` | scaffold brand | Accent colour for transactional emails (any CSS colour); neutral fallback if unusable. |
 | `Auth:Scheme` | `Cookie` | Not read by the server: sign-in is always by cookie. See [§4.7](#47-cookie-sign-in). |
 | `Auth:RequireConfirmedEmail` | `true` | Require email confirmation before sign-in. |
@@ -103,7 +103,7 @@ user-secrets while you develop (they're read in Development only), **never commi
 | `Webhooks:AllowPrivateNetworks` | `false` | Whether webhooks may go to private, loopback and link-local addresses ([§8.9](#89-webhooks-outgoing)). `true` in Development, so a receiver on your own machine works. |
 | `ConnectionStrings:Hangfire` | follows the database | Background-job store. On Postgres / SQL Server, Hangfire shares the app database in its own schema (one backup, safe across app-pool recycles and multiple workers); on SQLite it uses `App_Data/hangfire.db`. Set this to put it elsewhere. |
 | `Serilog:*` | Information | Logging levels (standard Serilog config). |
-| `AllowedHosts` | `*` | Host filtering. |
+| `AllowedHosts` | `*` | Host filtering: the names the app answers to, separated by `;`. |
 
 ### 3.2 Database providers
 
@@ -122,6 +122,10 @@ the provider it was created for and exactly the features it was created with: `D
 `Data/Migrations/SqlServer` or `Data/Migrations/Postgres`. From then on every schema change is the normal flow —
 `dotnet ef migrations add <Name> --project YourApp.Server`, applied on the next boot (or
 `dotnet ef database update`). Commit the migrations folder.
+
+**The app waits for its database.** If PostgreSQL or SQL Server is still starting when the app starts, or drops the
+connection, it tries again for about 45 seconds. After that it starts anyway, logs "Database initialization
+(migrate + seed) failed", and answers `/health/ready` with 503. Restart it once the database is up.
 
 **After a forgotten migration, nothing is applied.** If an entity changed and no migration covers it, EF Core
 refuses to migrate. The app still starts, logs "Database initialization (migrate + seed) failed" with EF's
@@ -211,7 +215,8 @@ site's factory reset) to seed again.
 - Set `Seed:Admin:Email` + `Seed:Admin:Password` (**required** — no admin is seeded otherwise).
 - Set `Database:Provider` + `ConnectionStrings:Default` for your database.
 - Configure `Email:*` so confirmation / reset emails actually send.
-- Set `App:ClientUrl` to the app's public address. Links in emails start with it.
+- Set `App:ClientUrl` to the app's public address. Links in emails start with it, and without it sign-up,
+  password reset and invitations answer with an error.
 - If webhooks go to receivers on your own network, or this server reaches the internet through a proxy there,
   set `Webhooks:AllowPrivateNetworks` to `true`.
 - Provide OAuth credentials for any providers you want visible.
@@ -234,8 +239,11 @@ empty shell. The role is the `Account.DefaultRole` setting (in **Admin → Setti
 defaults to the seeded **Member** role — a normal, editable role granted read-only access to the
 product **catalog** (products + categories) out of the box, but not orders or customers (financial/PII
 data isn't a default grant). Tune what every new user can do by editing Member's permissions in
-**Admin → Roles**, point the setting at a different role, or blank it to grant nothing. (Self-service
-registration itself can be turned off via `Account.AllowRegistration` for invite-only instances.)
+**Admin → Roles**, point the setting at a different role, or blank it to grant nothing.
+
+Registration can be turned off with the `Account.AllowRegistration` setting. That covers Google, Microsoft and
+GitHub too: they sign in people who have an account, and create none. The exception is someone with an open
+invitation to a tenant, who gets an account by signing in through Google or GitHub with the invited address.
 
 ### 4.2 Sign in / out
 `/login` with email + password, optional **Remember me** (persistent vs session cookie). Failed
@@ -542,7 +550,7 @@ database, so the catalog has pictures without anyone uploading by hand — same 
   history. Type **@** to mention a teammate from an autocomplete list; they get a notification linking
   straight back to the record. You can delete your own comments (moderators can delete any). A thread is as
   private as its record: only people who can open the record can read or post, and only they can look up
-  someone to mention.
+  someone to mention. Mention someone who can't open it, and their notification says so instead of quoting you.
 
 ### 8.11 Multi-tenancy (optional)
 NetForge ships with always-on multi-tenancy plumbing that stays **invisible until you turn it on** —
@@ -574,6 +582,7 @@ Once on:
   **account menu** in React, the **navigation drawer** in Angular, where the full name fits again.
 - **Invitations** — invite someone by email to a tenant with a role. They get a signed link to an
   **accept** page (sign-in required); accepting adds the membership. Pending invitations can be revoked.
+  With registration turned off, someone without an account can't sign up with a password: create their account first.
 - **Who can join** — by default a tenant is invitation-only: someone who signs up, even on the tenant's own
   address, lands in the default tenant. The tenant's page has a **Who can join** card with two rules, each
   with its own role: **people with an email at these domains** (e.g. `ucc.edu.gh`) and **anyone**. Joining

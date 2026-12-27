@@ -16,7 +16,8 @@ export interface FormBannerState {
  * A 5xx or a non-ProblemDetails failure (network / proxy down) is a server-side problem, not the
  * user's input, so it always yields the neutral server message — never the backend's field errors
  * or a credential-specific line. That keeps "check your email and password" from surfacing when the
- * real cause is the server being unreachable.
+ * real cause is the server being unreachable. The exception is APP_ADDRESS_MISSING, whose message says
+ * what an administrator has to set.
  */
 export function applyApiErrorToForm<T extends FieldValues>(
   error: unknown,
@@ -27,7 +28,7 @@ export function applyApiErrorToForm<T extends FieldValues>(
     return { message: i18n.t('common.serverError') };
   }
 
-  if (error.status >= 500) {
+  if (error.status >= 500 && error.code !== 'APP_ADDRESS_MISSING') {
     return { message: i18n.t('common.serverError'), traceId: error.traceId };
   }
 

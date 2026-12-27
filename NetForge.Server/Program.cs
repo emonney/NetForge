@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Options;
 using NetForge.Server.Data;
 using NetForge.Server.Data.Seed;
+using NetForge.Server.Features.Auth;
 using NetForge.Server.Platform;
 using NetForge.Server.Platform.Features;
 using NetForge.Server.Platform.Health;
@@ -52,27 +54,30 @@ Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "App
 var app = builder.Build();
 
 // Initialize the database on boot in every environment: apply pending migrations and seed the superadmin
-// role + a sign-in-ready admin (idempotent; credentials from "Seed:Admin:*", required in production). Runs
-// best-effort — a database hiccup is logged and degrades the app rather than crashing it. Demo content (the
+// role + a sign-in-ready admin (idempotent; credentials from "Seed:Admin:*", required in production). A server
+// that isn't there yet is tried again, but not for long, since IIS gives an app two minutes to start; after that
+// the error is logged and the app runs on degraded rather than crash. Demo content (the
 // extra demo users + the Sales sample data) is opt-in: always in Development, or anywhere "Seed:DemoData" is
 // true (e.g. the public demo site).
 try
 {
-    using var scope = app.Services.CreateScope();
-    // Migrate + seed via the shared seeder (Data/Seed/DatabaseSeeder) so app boot and the demo factory-reset
-    // stay in lockstep. Add migrations for a server provider with `dotnet ef migrations add` when you want
-    // versioned schema there — see the database notes in USER_GUIDE.
-    await DatabaseSeeder.SeedAsync(scope.ServiceProvider, app.Configuration, app.Environment);
+    await DatabaseSeeder.WithRetriesAsync(app.Services, patience: TimeSpan.FromSeconds(45), async services =>
+    {
+        // Migrate + seed via the shared seeder (Data/Seed/DatabaseSeeder) so app boot and the demo factory-reset
+        // stay in lockstep. Add migrations for a server provider with `dotnet ef migrations add` when you want
+        // versioned schema there — see the database notes in USER_GUIDE.
+        await DatabaseSeeder.SeedAsync(services, app.Configuration, app.Environment);
+    });
 }
 catch (Exception ex)
 {
     app.Logger.LogError(ex, "Database initialization (migrate + seed) failed; the app may be degraded.");
 }
 
-// Links in emails need this app's public address, and only configuration knows it for certain.
-if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(app.Configuration["App:ClientUrl"]))
+// Links in emails need this app's public address, and only configuration knows it for certain (see AuthUrls).
+if (!AuthUrls.CanLinkFromEmails(app.Services.GetRequiredService<IOptions<AppOptions>>().Value, app.Configuration, app.Environment))
     app.Logger.LogWarning(
-        "App:ClientUrl is not set, so links in emails use the address each request came in on. Set it to this app's public address, e.g. https://app.example.com.");
+        "App:ClientUrl is not set, so this app sends no emails with links: sign-up, password reset and invitations answer with an error. Set it to this app's public address, e.g. https://app.example.com.");
 
 // Outside the exception handler, so it logs the status the client got (a 404, a 401) and not the exception behind it.
 app.UseSerilogRequestLogging();

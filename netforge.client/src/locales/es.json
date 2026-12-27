@@ -1127,6 +1127,8 @@
       "locked": "Esta cuenta está bloqueada temporalmente. Inténtalo más tarde.",
       "confirm_first": "Confirma tu correo antes de iniciar sesión de esta forma. El enlace está en tu bandeja de entrada.",
       "link_first": "Ya existe una cuenta con esa dirección. Inicia sesión primero con tu contraseña y luego conecta este proveedor en tu perfil.",
+      "registration_closed": "El registro está cerrado. Pide una cuenta a un administrador.",
+      "app_address_missing": "Esta aplicación todavía no puede enviar correos porque su dirección pública no está configurada. Avisa a un administrador.",
       "generic": "Error al iniciar sesión. Inténtalo de nuevo."
     },
     "oauth": {

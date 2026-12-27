@@ -54,6 +54,7 @@ public sealed class TransactionFilterTests : IDisposable
         (await CountAsync(id)).ShouldBe(1); // the first attempt's insert was rolled back
     }
 
+
     public void Dispose() => _database.Dispose();
 
     private async Task<AppDbContext> CreateAsync()
