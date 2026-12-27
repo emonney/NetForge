@@ -64,12 +64,14 @@ public sealed class DatabaseSeederTests : IDisposable
     [Fact]
     public async Task Out_of_patience_it_does_not_try_again()
     {
+        // A busy machine needs a moment before the first attempt begins, and without an attempt there is no reason to report.
+        var patience = TimeSpan.FromSeconds(1);
         var attempts = 0;
 
-        var ended = await Should.ThrowAsync<TimeoutException>(() => DatabaseSeeder.WithRetriesAsync(_services, TimeSpan.FromMilliseconds(20), async _ =>
+        var ended = await Should.ThrowAsync<TimeoutException>(() => DatabaseSeeder.WithRetriesAsync(_services, patience, async _ =>
         {
             attempts++;
-            await Task.Delay(200, TestContext.Current.CancellationToken);
+            await Task.Delay(patience * 1.5, TestContext.Current.CancellationToken);
             throw new TransientFailure();
         }));
 

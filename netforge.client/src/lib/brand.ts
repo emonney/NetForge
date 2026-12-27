@@ -3,7 +3,7 @@
  * `dotnet new netforge --brandColor "#4f46e5"`). The template engine replaces the placeholder below; an
  * un-scaffolded checkout keeps the literal, which isn't a valid colour and so falls back to the default.
  *
- * This is only the *initial* brand — an admin overrides it at runtime from /admin/appearance.
+ * This is only the *initial* brand — in Pro, an admin overrides it at runtime from /admin/appearance.
  */
 export const DEFAULT_BRAND_COLOR = '';
 
