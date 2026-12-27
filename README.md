@@ -26,7 +26,7 @@
 
 This is the free, **MIT-licensed Community edition**. It's a complete, production-ready single-team starter on its own — auth, RBAC, theming, i18n/RTL, the DataGrid + form layers, and the whole AI-extensible architecture. When your app grows into the product layer most SaaS eventually needs, [**NetForge Pro**](#community-vs-pro) adds it so you don't build it twice.
 
-> **Don't want to build it by hand?** Describe your app in plain language and **NetForge's AI builds it for you** — with a real senior developer backing every build, free with every plan. AI-built or hand-configured, the result is this same standard ASP.NET Core + React/Angular codebase on the database you choose — yours to download and host anywhere, no lock-in. Start at **[netforge.ebenmonney.com/ai](https://netforge.ebenmonney.com/ai)**.
+> **It's yours.** Community or Pro, the result is a standard ASP.NET Core + React/Angular codebase on the database you choose: download it, host it anywhere, no lock-in. The AI assistant you already use can work in it from the written conventions, and you can review what it did.
 
 ```bash
 dotnet run --project NetForge.Server   # SpaProxy auto-starts the React client too
