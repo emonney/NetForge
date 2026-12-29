@@ -1,8 +1,8 @@
-# NetForge — Conventions Cheat-Sheet
+# Conventions cheat sheet
 
 The one-screen reference. For *what to do* see [../CLAUDE.md](../CLAUDE.md); for *how* see [RECIPES.md](RECIPES.md).
 
-**Edition note:** describes every subsystem the template offers; a trimmed/Community scaffold may not include them all. The full online docs — which mark each feature Community or Pro — are at <https://docs.netforge.ebenmonney.com/>.
+The template's full documentation is online at <https://docs.netforge.ebenmonney.com/>.
 
 ---
 
@@ -14,12 +14,12 @@ The one-screen reference. For *what to do* see [../CLAUDE.md](../CLAUDE.md); for
 | C# private fields | `_camelCase` | `_settings`, `_jobs` |
 | C# DTOs | `record` | `record ProductDto(int Id, …)` |
 | TS vars / functions | `camelCase` | `useDataGrid`, `pagedResult` |
-| TS components / types | `PascalCase` | `DataGrid`, `WidgetDefinition` |
+| TS components / types | `PascalCase` | `DataGrid`, `PagedResult` |
 | TS file names, components too | `kebab-case` | `use-data-grid.ts`, `data-grid.tsx` |
-| Folders (everywhere) | lowercase `kebab-case` | `src/pages/(app)/sales/` |
-| Permissions | `feature.action`, lowercase, dotted | `products.read`, `products.*` |
-| i18n keys | `feature.subkey.subsubkey` | `sales.products.title` |
-| Settings | `Feature.SettingName` | `Sales.DefaultCurrency` |
+| Folders of the client | lowercase `kebab-case` | `src/pages/(app)/admin/` |
+| Permissions | `feature.action`, lowercase, dotted | `users.read`, `users.*` |
+| i18n keys | `feature.subkey.subsubkey` | `admin.users.title` |
+| Settings | `Feature.SettingName` | `Account.DefaultRole` |
 
 ---
 
@@ -62,7 +62,6 @@ Routes regenerate automatically (generouted Vite plugin on `npm run dev`). The t
 | `PerformanceFilter` | warns > 500 ms; adds `X-Response-Time` | per group |
 | `TransactionFilter` | wraps handler in a DB transaction (inside the execution strategy, so retries are safe) | **per write handler** (reads skip it) |
 
-Auditing is **not** a filter: the EF `AuditInterceptor` records every write automatically. Mark an entity `IAuditExempt` to opt it out; call `IAuditService.LogAsync` for an event that isn't a row change.
 
 ---
 
@@ -75,7 +74,7 @@ Auditing is **not** a filter: the EF `AuditInterceptor` records every write auto
 
 ## On the wire
 
-- **Enums cross as strings, never integers.** Put `[JsonConverter(typeof(JsonStringEnumConverter<TEnum>))]` on the enum *declaration* and use the enum itself in DTOs and requests. Both sides stay typed, the JSON carries the member name (`"Department"`), reads are case-insensitive, and an unknown name is a 400 `MALFORMED_REQUEST` naming the field. It's local to that enum — nothing else's payload changes. (Older slices hand-map to a `string`; same wire format, but the request side then has to parse it.)
+- **Enums cross as strings, never integers.** Put `[JsonConverter(typeof(JsonStringEnumConverter<TEnum>))]` on the enum *declaration* and use the enum itself in DTOs and requests. Both sides stay typed, the JSON carries the member name (`"Department"`), reads are case-insensitive, and an unknown name is a 400 `MALFORMED_REQUEST` naming the field. It's local to that enum — nothing else's payload changes.
 - **A request the API can't bind** (malformed JSON, an unknown enum name, a wrong-typed route value) is a 400 ProblemDetails with code `MALFORMED_REQUEST` and a traceId — never an empty 400.
 - **Anonymous endpoints name their tenant.** An unauthenticated request still resolves a tenant — whatever its host/path/header names, else the default — and the EF filter scopes every query to it. That's right for branding and a leak for anything else. A public endpoint that reads tenant-scoped data takes the tenant explicitly (a route value or the host) and queries with `IgnoreQueryFilters([QueryFilters.Tenant]).Where(x => x.TenantId == tenantId)`, so the requirement is visible in its signature. `AnonymousEndpointsTests` fails on any new anonymous `/api` endpoint until it is reviewed and listed.
 
@@ -88,29 +87,22 @@ Auditing is **not** a filter: the EF `AuditInterceptor` records every write auto
 | A list screen | `useDataGrid({ endpoint })` + `<DataGrid>` (BE returns `PagedResult<T>`; grid state auto-persists to the URL) |
 | Multi-select column filter | `<FacetFilter>` from `@/components/data-grid` (emits the `in:` operator) |
 | A card/grid view for a list | pass `renderCard={(row) => …}` to `<DataGrid>` (adds a Table⇄Cards toggle, choice saved per `viewKey`) |
-| CSV / Excel / PDF export | `TabularExport` — a column returns the value itself, not a string made from it |
-| CSV / XLSX import | `TabularImport.ReadRows(stream, fileName)` |
-| Make a slice findable in ⌘K | implement `ISearchProvider` (set `Key`, register via `IServiceRegistrar`, scope with `SearchContext.Can(...)`) + a `Search.{Key}` toggle so admins can disable the lane |
-| Audit trail | `IAuditService` / the EF audit interceptor; read back with `<AuditTimeline entityType entityId>` |
 | Discussion + `@mentions` | `<Comments entityType entityId>` + declare the record as a `CommentTarget` (`ICommentTargetProvider`, with its read permission) — undeclared types have no thread |
-| Outgoing webhook event | declare on a `*WebhookEvents` class → `IEventBus.PublishAsync("entity.event", payload)` |
-| Background job | `db.AfterCommit(() => _jobs.Enqueue(...))` (one-off, from a write handler) or `[RecurringJob("cron", Id=…)]` on a `static` method |
 | DI bindings for a slice | `IServiceRegistrar` (reflection-discovered) |
 | Soft delete | add `ISoftDeletable` → global `!IsDeleted` filter; `IgnoreQueryFilters([QueryFilters.SoftDelete])` to reach deleted |
 | Tenant scoping | add `ITenantScoped` → global `WHERE TenantId = current`; read via `ITenantContext.TenantId` |
 | Per-tenant role assignment | `ITenantRoleService` — **never** write `AspNetUserRoles` directly. When somebody gives it by hand, `GrantGuard.EnsureCanGiveAsync(role, tenantId)` first: nobody gives more than they have |
 | Platform-wide permission | `[HostPermission]` on the constant/class → applies only in the default tenant; `*` elsewhere = that tenant's permissions |
-| An organisation hierarchy | [RECIPES #23](RECIPES.md#23-model-an-organisation-hierarchy-org-unit-tree): a slash-terminated materialised path, changed only by one service |
+| An organisation hierarchy | [a recipe](RECIPES.md#model-an-organisation-units-in-a-tree): a slash-terminated materialised path, changed only by one service |
 | Optimistic concurrency | `Guid RowVersion` `.IsConcurrencyToken()` → catch `DbUpdateConcurrencyException` → `ConflictException` |
 | Money | `decimal` + `SqliteValueConverters.DecimalToCents` (stores INTEGER cents so it sorts/filters in SQLite) |
 | A setting | `SettingDefinitions.Register("Feature.Key", …)` → `_settings.GetAsync<T>(...)` |
-| A dashboard widget | export a `WidgetDefinition` from `src/widgets/widgets/*` → add to `src/widgets/registry.ts` |
 | A health check | `.AddCheck<T>("name", tags:[HealthSetup.Ready])` in `Platform/Health/HealthSetup.cs` |
 | Strict credential throttle | `.RequireRateLimiting(RateLimitSetup.Auth)`; opt-in per-caller window: `RateLimitSetup.Api` |
 | Version a slice | `app.NewVersionedApi("Name").MapGroup(...).HasApiVersion(ApiVersioningSetup.V1)` |
 
 > ✅ `ISoftDeletable` + `ITenantScoped` on one entity: both filters apply, AND-ed — they are **named** filters (EF Core 10). To reach deleted rows keep tenant isolation with `IgnoreQueryFilters([QueryFilters.SoftDelete])`; a bare `IgnoreQueryFilters()` drops both. Never add an *anonymous* `HasQueryFilter` to such an entity — EF throws when one is mixed with named filters.
-> ⚠️ Dates on SQLite: `SqliteValueConverters` stores `DateTimeOffset` as ticks, so **comparison, ordering and paging translate on every provider** — filter and sort dates in SQL. What still can't translate on SQLite is date *arithmetic* (truncating to a day, `GROUP BY` date); do that in memory over a bounded window (see the dashboard's day series), never over a whole table.
+> ⚠️ Dates on SQLite: `SqliteValueConverters` stores `DateTimeOffset` as ticks, so **comparison, ordering and paging translate on every provider** — filter and sort dates in SQL. What still can't translate on SQLite is date *arithmetic* (truncating to a day, `GROUP BY` date); do that in memory over a bounded window, never over a whole table.
 
 ---
 

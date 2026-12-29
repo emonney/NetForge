@@ -65,9 +65,8 @@ try
 {
     await DatabaseSeeder.WithRetriesAsync(app.Services, patience: TimeSpan.FromSeconds(45), async services =>
     {
-        // Migrate + seed via the shared seeder (Data/Seed/DatabaseSeeder) so app boot and the demo factory-reset
-        // stay in lockstep. Add migrations for a server provider with `dotnet ef migrations add` when you want
-        // versioned schema there — see the database notes in USER_GUIDE.
+        // Everything that builds a database goes through the shared seeder (Data/Seed/DatabaseSeeder), so none differs
+        // from what a first start makes.
         await DatabaseSeeder.SeedAsync(services, app.Configuration, app.Environment);
     });
 }

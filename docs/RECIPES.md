@@ -1,41 +1,14 @@
-# NetForge — Recipes
+# Recipes
 
-Long-form, copy-pasteable how-tos for the common extension tasks. The short version of each lives in [../CLAUDE.md](../CLAUDE.md); the one-screen cheat-sheet is [CONVENTIONS.md](CONVENTIONS.md).
+Step by step, with code to copy. The short version is in [../CLAUDE.md](../CLAUDE.md), and the conventions are on one screen in [CONVENTIONS.md](CONVENTIONS.md).
 
-**The golden rule:** almost every recipe starts by copying `_Template/` (backend) or `_template/` (frontend). The scaffolding is the canonical shape — don't hand-roll from memory.
+**The rule for almost all of them:** copy `_Template/` on the server and `_template/` in the client. That code is the shape everything else has, so don't start from memory.
 
-**Edition note:** some recipes cover optional subsystems (search, webhooks, the dashboard, export, multi-tenancy) that a trimmed/Community scaffold may not include. The full online docs — which mark each feature Community or Pro — are at <https://docs.netforge.ebenmonney.com/>.
-
-## Contents
-
-1. [Add a backend feature (vertical slice)](#1-add-a-backend-feature-vertical-slice)
-2. [Add a frontend screen](#2-add-a-frontend-screen)
-3. [Add a permission](#3-add-a-permission)
-4. [Build a list end-to-end (DataGrid)](#4-build-a-list-end-to-end-datagrid)
-5. [Report an error (ProblemDetails)](#5-report-an-error-problemdetails)
-6. [Add a setting](#6-add-a-setting)
-7. [Add a background job](#7-add-a-background-job)
-8. [Make a slice findable in ⌘K (search provider)](#8-make-a-slice-findable-in-k-search-provider)
-9. [Emit a webhook event](#9-emit-a-webhook-event)
-10. [Add a dashboard widget](#10-add-a-dashboard-widget)
-11. [Soft delete + restore](#11-soft-delete--restore)
-12. [Optimistic concurrency](#12-optimistic-concurrency)
-13. [Tenant-scope an entity](#13-tenant-scope-an-entity)
-14. [Store money](#14-store-money)
-15. [Export & import (CSV / Excel / PDF)](#15-export--import-csv--excel--pdf)
-16. [Add an activity timeline + comments to a detail page](#16-add-an-activity-timeline--comments-to-a-detail-page)
-17. [Add a language](#17-add-a-language)
-18. [Add an OAuth provider](#18-add-an-oauth-provider)
-19. [Add a health check](#19-add-a-health-check)
-20. [Rate-limit or version a slice](#20-rate-limit-or-version-a-slice)
-21. [Test a slice](#21-test-a-slice)
-22. [Announce a release / add an onboarding step](#22-announce-a-release--add-an-onboarding-step)
-23. [Model an organisation hierarchy (org-unit tree)](#23-model-an-organisation-hierarchy-org-unit-tree)
-24. [Give the app's tables their own schema](#24-give-the-apps-tables-their-own-schema)
+The examples add projects to the app: a `Project` entity, its API at `/api/projects`, and a screen at `/projects`.
 
 ---
 
-## 1. Add a backend feature (vertical slice)
+## Add a backend feature (vertical slice)
 
 A slice is six files under `Features/{Domain}/`. Start by copying the template:
 
@@ -43,7 +16,7 @@ A slice is six files under `Features/{Domain}/`. Start by copying the template:
 cp -r NetForge.Server/Features/_Template NetForge.Server/Features/Projects
 ```
 
-Then rename `Template` → `Project` (and `template` → `project`) throughout the copied files. Here's what each file becomes — the `_Template` versions are the canonical shape:
+Then replace these names in the copied files, in this order: `_Template` → `Projects`, `TemplateItem` → `Project`, `Template` → `Project`, `template` → `projects`. That's a working slice. Here's what each file is for, in short:
 
 **`Models.cs`** — entity + DTO + request records:
 
@@ -130,6 +103,7 @@ internal sealed class ProjectConfig : IEntityTypeConfiguration<Project>
 using Microsoft.EntityFrameworkCore;
 using NetForge.Server.Data;
 using NetForge.Server.Platform.Authorization;
+using NetForge.Server.Platform.Errors;
 using NetForge.Server.Platform.Features;
 using NetForge.Server.Platform.Filters;
 
@@ -165,15 +139,15 @@ Finally, add the migration:
 dotnet ef migrations add AddProjects --project NetForge.Server   # needs the tool: dotnet tool install --global dotnet-ef --version "10.*"
 ```
 
-The slice is now live — **you never touched `Program.cs`.** `MapAllFeatures()` found it by reflection. Assign the new permissions to a role at `/admin/roles`. (For the frontend, hand-author the typed API module — see recipe 2.)
+The slice is now live — **you never touched `Program.cs`.** `MapAllFeatures()` found it by reflection. Assign the new permissions to a role at `/admin/roles`. The client's side is in *Add a screen*.
 
 > Ordering: if a slice must register before/after others, add `[FeatureOrder(n)]` to the endpoints class (default 100).
 
 ---
 
-## 2. Add a frontend screen
+## Add a screen
 
-Routes are files under `src/pages/`. The path tree is the URL tree (generouted). Copy the template:
+Pages are files under `src/pages/`, and their folders are the address. Copy the template:
 
 ```bash
 cp -r netforge.client/src/pages/_template "netforge.client/src/pages/(app)/projects"
@@ -183,7 +157,7 @@ A screen folder holds:
 
 - **`index.tsx`** — the screen, default export. Optional same-file `Pending` (loading) and `Catch` (error) exports.
 - **`meta.ts`** — `{ title, permissions }`. `permissions` is a note for readers; nothing checks it. Gate the page with `usePermission(…)`, and give its entry in `src/components/app/nav-config.ts` the same permission.
-- **`_layout.tsx`** — optional; wraps this subtree.
+- **`_layout.tsx`** — optional; wraps everything below it.
 
 ```ts
 // src/pages/(app)/projects/meta.ts
@@ -198,7 +172,7 @@ export const meta = {
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataGrid, useDataGrid, DateCell } from '@/components/data-grid';
 import { PageHeader } from '@/components/data-states';
-import type { ProjectDto } from '@/lib/api/projects'; // hand-authored — see note below
+import type { ProjectDto } from '@/lib/api/projects'; // written by hand, see below
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { meta } from './meta';
 
@@ -229,7 +203,7 @@ export default function ProjectsPage() {
 
 > `(app)` and `(auth)` are **route groups** — parentheses organize files without adding a URL segment. `_`-prefixed files/dirs are ignored by the router (same convention as the backend `_Template`).
 
-**The typed API client is hand-authored, not generated.** Add `src/lib/api/projects.ts` mirroring the existing modules (`comments.ts`, `tenancy.ts`, …) — declare the DTO interfaces and export a `projectsApi` object wrapping the shared fetch client:
+**The typed API client is hand-authored, not generated.** Add `src/lib/api/projects.ts` like the modules that are there — declare the DTO interfaces and export a `projectsApi` object wrapping the shared fetch client:
 
 ```ts
 // src/lib/api/projects.ts
@@ -244,15 +218,16 @@ export const projectsApi = {
 };
 ```
 
-(Routes themselves *do* regenerate automatically — the generouted Vite plugin runs on `npm run dev`. There is no `npm run codegen`.)
+The list of routes does make itself, while `npm run dev` runs.
 
-**Don't ship until the six-point bar is green** (loading skeleton, empty state, error state, mobile, dark mode, keyboard — see [CONVENTIONS.md](CONVENTIONS.md)). `<DataGrid>` gives you most of these for free; verify them.
+
+**It's finished when the six points of [CONVENTIONS.md](CONVENTIONS.md) are true:** loading, empty and error states, a phone, dark mode, the keyboard. The data grid brings most of them. Look at each.
 
 ---
 
-## 3. Add a permission
+## Add a permission
 
-1. Constant in the slice's `Permissions.cs` (see recipe 1).
+1. A constant in the slice's `Permissions.cs`.
 2. `.RequirePermission("projects.archive")` on the endpoint.
 3. Assign to a role at `/admin/roles`.
 
@@ -269,9 +244,9 @@ With multi-tenancy on, a host permission applies only in the default tenant, whe
 
 ---
 
-## 4. Build a list end-to-end (DataGrid)
+## Build a list, from the query to the screen
 
-The backend speaks **operator-suffix query syntax** and returns `PagedResult<T>`; the frontend `useDataGrid` builds that query string and `<DataGrid>` renders it.
+The backend speaks **operator-suffix query syntax** and returns `PagedResult<T>`; the client builds that query string and draws the table.
 
 **Backend** — declare a `QuerySpec<T>` allowlist (only listed fields are filterable/sortable/searchable — clients can't probe arbitrary columns), then `ToPagedResultAsync`:
 
@@ -294,13 +269,13 @@ private static async Task<IResult> List(PagedRequest request, AppDbContext db, C
 
 That endpoint now answers `GET /api/projects?page=1&pageSize=20&name=contains:foo&createdAt=gte:2026-01-01&sort=name:asc`. Supported operators: `eq` `ne` `gt` `gte` `lt` `lte` `contains` `startswith` `endswith` `in:a,b` `nin:a,b` `null` `notnull`. `sort=field:asc|desc` (comma-separated for multi-sort). `search=` runs across the `.Searchable(...)` fields. Unknown fields and unparseable operands are silently skipped rather than 500-ing.
 
-**Frontend** — `useDataGrid({ endpoint })` owns paging/sort/search/filter state and fetches via TanStack Query; `<DataGrid>` owns selection and column visibility (see recipe 2 for the JSX).
+**Client** — `useDataGrid({ endpoint })` keeps the page, sort, search and filters, and fetches with TanStack Query. `<DataGrid>` draws the rows, and keeps the selection and the visible columns. The code is in *Add a screen*.
 
-> SQLite gotcha: date columns only sort/filter because `SqliteValueConverters` stores `DateTimeOffset` as ticks. Money sorts because it's stored as INTEGER cents (recipe 14).
+> On SQLite, dates sort and filter because `SqliteValueConverters` stores a `DateTimeOffset` as ticks, and money because it's stored as whole cents.
 
 ---
 
-## 5. Report an error (ProblemDetails)
+## Report an error
 
 **Never `throw new Exception(...)`.** Throw a `DomainException` subclass; the global handler renders RFC 7807 ProblemDetails with `status`, `title`, `detail`, `code`, and `traceId`:
 
@@ -316,11 +291,11 @@ throw new ValidationException(new Dictionary<string, string[]>
 });                                                        // 400  VALIDATION_FAILED + field errors
 ```
 
-The FE `<ErrorState>` reads `code` to branch and shows `traceId` in a fold-out. Field errors map back onto form fields.
+`<ErrorState>` shows the message, with the `traceId` in a part that folds out. `useSubmitForm` puts field errors beside their fields.
 
 ---
 
-## 6. Add a setting
+## Add a setting
 
 Register a definition (anywhere that runs at startup — typically a slice's `ISettingsContributor`):
 
@@ -349,156 +324,7 @@ Reading needs nothing extra: `GetAsync` looks for the user's value, then the ten
 
 ---
 
-## 7. Add a background job
-
-**One-off** (enqueue from a handler):
-
-```csharp
-db.AfterCommit(() => jobs.Enqueue(() => ProjectReports.GenerateAsync(projectId, CancellationToken.None)));
-```
-
-`db.AfterCommit` waits until the transaction of `TransactionFilter` is committed, and does nothing if it's rolled
-back. Queued directly, the job can start before the project it's about can be read. Without a transaction, it runs at once.
-
-**Recurring** — `[RecurringJob("cron")]` on a `static` method; it's auto-scheduled at startup:
-
-```csharp
-public static class ProjectMaintenance
-{
-    [RecurringJob("0 3 * * *", Id = "projects:archive-stale")]
-    public static async Task ArchiveStaleAsync()
-    {
-        using var scope = JobServices.Provider.CreateScope();   // DI inside a static job
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        // ...
-    }
-}
-```
-
-Watch jobs run at `/hangfire` (dev only).
-
----
-
-## 8. Make a slice findable in ⌘K (search provider)
-
-Implement `ISearchProvider`, **scope to what the user may see**, and register via `IServiceRegistrar`:
-
-```csharp
-using NetForge.Server.Platform.Search;
-
-internal sealed class ProjectSearchProvider(AppDbContext db) : ISearchProvider
-{
-    public const string ProviderKey = "Projects";
-    public string Key => ProviderKey;          // identity for the admin toggle (Search.Projects)
-    public string Category => "Projects";
-
-    public async Task<IReadOnlyList<SearchHit>> SearchAsync(SearchContext ctx, CancellationToken ct)
-    {
-        if (!ctx.Can(ProjectPermissions.Read)) return [];   // permission-gate the lane
-        var term = ctx.Query.ToLowerInvariant();            // case-insensitive (lower() both sides)
-        return await db.Set<Project>().AsNoTracking()
-            .Where(p => p.Name.ToLower().Contains(term))
-            .Take(5)
-            .Select(p => new SearchHit(p.Name, p.Description, $"/projects/{p.Id}", Icon: "folder"))
-            .ToListAsync(ct);
-    }
-}
-
-public sealed class ProjectServiceRegistrar : IServiceRegistrar
-{
-    public void Register(IServiceCollection services) =>
-        services.AddScoped<ISearchProvider, ProjectSearchProvider>();
-}
-
-// Admin on/off toggle for the lane (appears under the "Search" category in /admin/settings).
-public sealed class ProjectSearchSettings : ISettingsContributor
-{
-    public void Register() =>
-        SettingDefinitions.Register(
-            SearchProviderSettings.EnabledKey(ProjectSearchProvider.ProviderKey), typeof(bool),
-            [SettingScope.App], true, SearchProviderSettings.Category);
-}
-```
-
-`ISearchService` fans out to every provider in parallel and merges the lanes behind the global ⌘K palette, skipping any whose `Search.{Key}` toggle an admin turned off.
-
----
-
-## 9. Emit a webhook event
-
-Declare the event name on a `*WebhookEvents` class (reflection-discovered into the catalog, like `*Permissions`):
-
-```csharp
-public static class ProjectWebhookEvents
-{
-    [Description("A project was created")]
-    public const string Created = "project.created";
-}
-```
-
-Publish it from your handler:
-
-```csharp
-await _eventBus.PublishAsync(ProjectWebhookEvents.Created, project.ToDto());
-```
-
-The dispatcher fans it out to matching active subscriptions and queues a signed (HMAC-SHA256) delivery per match, retried off the request path by Hangfire (5s/30s/5m/1h/6h backoff). Tenant admins subscribe + watch the delivery log at `/admin/webhooks`. You declare + publish; everything else is handled.
-
----
-
-## 10. Add a dashboard widget
-
-Export a `WidgetDefinition` from `src/widgets/widgets/`:
-
-```tsx
-// src/widgets/widgets/project-count.tsx
-import { FolderKanban } from 'lucide-react';
-import type { WidgetDefinition } from '../types';
-
-export const projectCountWidget: WidgetDefinition = {
-  type: 'project-count',
-  title: 'Project count',              // the picker's name for the type
-  description: 'How many active projects',
-  icon: FolderKanban,
-  titleOf: (config) => LABELS[String(config.metric)],  // the header for *this* instance
-  defaultSize: { w: 3, h: 2, minW: 2, minH: 2 },
-  narrowSpan: 'half',                  // pairs two-up below 996px; 'full' (default) otherwise
-  permission: 'projects.read',         // omit = available to everyone
-  defaultConfig: {},
-  Component: ({ config }) => { /* render */ return null; },
-};
-```
-
-Register it in `src/widgets/registry.ts` (add the import + push it onto the `ALL` array). It then appears in the "Add widget" picker and renders by its `type`. Data widgets bind to the `/api/dashboard` sources.
-
-Three board-level properties decide how it reads next to everything else:
-
-- **`titleOf` / `iconOf` / `accentOf`** — a configurable widget's header should name and colour what
-  *this* instance shows, not its type. Four tiles headed "Stat" behind four identical glyphs tell the
-  reader nothing. The body then carries neither label nor icon: on a tile this small, saying either
-  twice costs a whole row (and it's the row that truncates first).
-- **`narrowSpan`** — `'half'` if the whole content is one figure, so they pack four-across below 996px
-  of grid and two-across below 700px. Everything else takes half the row at four columns and the whole
-  row at two; a chart at ~170px is unreadable. Declare it rather than inferring from `defaultSize`:
-  desktop width says how much room a widget was *given*, not how little it can live in.
-- **Surface tier** — add a single-number tile to `LEAD_WIDGETS` (in `widget-card.tsx`, and its twin in
-  the Angular `widget-host.ts`) or it renders as a quiet panel instead of a raised headline tile.
-
-Bind a trend line to the metric's *own* series, and plot the one its number claims: a running total gets
-the cumulative curve (`runningTotal(daily, value)` — monotonic, so it reads as growth); a metric whose
-label is already a window ("this week") gets a rolling 7-day sum (`rollingSum(daily, 7)`, which also
-rescues a series too coarse to draw — 0/1/2/3 is a zigzag between four values); one about a single day
-gets the daily counts. A live count with no history plots nothing rather than borrowing a series from
-elsewhere, which is what makes every tile on a board look identical.
-
-**Keep the board hole-free.** Author every row to fill all twelve columns and every run of compact tiles
-to a multiple of four, so the authored board *and* both narrow tiers pack cleanly. The packer closes
-what's left over — it takes the next widget that fits a gap rather than stranding it, then grows
-whatever column still ends short — but a hole showing up means the authored rows drifted.
-
----
-
-## 11. Soft delete + restore
+## Soft delete + restore
 
 Add the `ISoftDeletable` marker to the entity:
 
@@ -522,7 +348,7 @@ var deleted = await db.Set<Project>().IgnoreQueryFilters([QueryFilters.SoftDelet
 
 ---
 
-## 12. Optimistic concurrency
+## Optimistic concurrency
 
 Give the entity a `Guid RowVersion` concurrency token:
 
@@ -543,7 +369,7 @@ catch (DbUpdateConcurrencyException) { throw new ConflictException("This record 
 
 ---
 
-## 13. Tenant-scope an entity
+## Tenant-scope an entity
 
 Add the `ITenantScoped` marker:
 
@@ -555,11 +381,13 @@ public class Project : ITenantScoped
 }
 ```
 
-A global `WHERE TenantId = current` filter applies automatically; the tenant comes from `ITenantContext`, resolved per request by `TenantResolutionMiddleware`. Read the active tenant in a handler with `ITenantContext.TenantId` (returns the seeded `"default"` constant in single-tenant mode and outside a request — jobs/seeders). The management UI, switcher, invitations, and resolution are already wired — adding the marker is the whole job. For per-tenant role assignment use `ITenantRoleService` (**never** write `AspNetUserRoles` directly — the claims factory only reads `TenantUserRole`).
+A global `WHERE TenantId = current` filter applies automatically; the tenant comes from `ITenantContext`, resolved per request by `TenantResolutionMiddleware`.
+
+Read the active tenant in a handler with `ITenantContext.TenantId` (returns the seeded `"default"` constant in single-tenant mode and outside a request — jobs/seeders). For per-tenant role assignment use `ITenantRoleService` (**never** write `AspNetUserRoles` directly — the claims factory only reads `TenantUserRole`).
 
 ---
 
-## 14. Store money
+## Store money
 
 Use `decimal` and say how many digits it can have:
 
@@ -572,50 +400,17 @@ PostgreSQL and SQL Server use the precision for the column. On SQLite, `AppDbCon
 
 ---
 
-## 15. Export & import (CSV / Excel / PDF)
+## Add comments and history to a record
 
-**Export** — `TabularExport` turns any row set into CSV/Excel/PDF. Wire a `/export` endpoint and point the DataGrid export menu at it:
-
-```csharp
-group.MapGet("/export", async (PagedRequest request, string? format, AppDbContext db, CancellationToken ct) =>
-{
-    var page = await db.Set<Project>().AsNoTracking()
-        .ToPagedResultAsync(request with { Page = 1, PageSize = 5000 }, Spec(), p => p, ct);   // the list's own filters
-    ExportColumn<Project>[] columns = [new("Name", p => p.Name), new("Created", p => p.CreatedAt)];
-
-    var file = TabularExport.Generate(TabularExport.ParseFormat(format), "projects", columns, page.Items);
-    return Results.File(file.Bytes, file.ContentType, file.FileName);
-}).RequirePermission(ProjectPermissions.Read);
-```
-
-**Import** — `TabularImport.ReadRows(stream, fileName)` parses an uploaded CSV/XLSX into header-keyed rows. Validate per-row, dedup on a natural key, and return an `ImportResult` with per-row errors:
-
-```csharp
-var errors = new List<ImportError>();
-var toAdd = new List<Project>();
-foreach (var row in TabularImport.ReadRows(stream, file.FileName))
-{
-    var name = row.Get("Name", "Project name");   // takes several headings, ignores case and spaces
-    if (name is null) { errors.Add(new ImportError(row.Number, "Name is required.")); continue; }
-    // ...dedup by name, then:
-    toAdd.Add(new Project { Name = name, CreatedAt = DateTimeOffset.UtcNow });
-}
-// ...save, then:
-return Results.Ok(new ImportResult(toAdd.Count, errors.Count, errors));
-```
-
----
-
-## 16. Add an activity timeline + comments to a detail page
-
-Every entity audited through the EF interceptor has a history at `(entityType, entityId)`. Drop both components onto a detail page — each owns its loading/empty/error states:
+Put the discussion on the page that shows the record:
 
 ```tsx
-<AuditTimeline entityType="Project" entityId={String(project.id)} />
+import { Comments } from '@/components/comments/comments';
+
 <Comments entityType="Project" entityId={String(project.id)} />
 ```
 
-`<AuditTimeline>` is the read-only activity feed; `<Comments>` adds discussion with `@mention` → notification and an autocomplete composer (deletes are author-or-`comments.moderate`).
+Each has its own loading, empty and error states. People delete their own comments, and whoever has `comments.moderate` deletes any.
 
 **Declare the record as a comment target** — a thread is exactly as private as its record, so the comments API refuses any type no slice has declared. One line per record type, in the slice (reflection-discovered):
 
@@ -635,25 +430,16 @@ Reading, posting, and the `@mention` people lookup then all need `projects.read`
 
 ---
 
-## 17. Add a language
+## Add a language
 
-1. Copy `src/locales/en.json` to `src/locales/{lang}.json` and translate the values.
-2. In `src/i18n.config.ts`: import the JSON into `resources` and add a `LANGUAGES` entry `{ code, name (autonym), dir }`.
+1. Copy `src/locales/en.json` to `src/locales/it.json` and translate the values.
+2. In `src/i18n.config.ts`, import the file into `resources` and add `{ code: 'it', name: 'Italiano', dir: 'ltr' }` to `LANGUAGES`. The name is what the language calls itself.
 
-`supportedLngs` is derived from `LANGUAGES`. Set `dir: 'rtl'` for RTL scripts — the shell mirrors automatically via logical properties, so there's no separate RTL list to maintain. (This is why the codebase bans `ml-/mr-/pl-/pr-` in favour of `ms-/me-/ps-/pe-`.)
-
----
-
-## 18. Add an OAuth provider
-
-1. `AddXxx()` in the auth setup.
-2. An `appsettings.json` config block with the client id/secret.
-
-The login-page button auto-hides when its config is missing, so partially-configured environments stay clean. Google, Microsoft, and GitHub are already wired behind config.
+`dir: 'rtl'` turns the whole layout around, as long as styles use `ms-/me-/ps-/pe-` and never `ml-/mr-/pl-/pr-`.
 
 ---
 
-## 19. Add a health check
+## Add a health check
 
 Implement `IHealthCheck`, then register it in `Platform/Health/HealthSetup.cs`:
 
@@ -662,11 +448,11 @@ services.AddHealthChecks()
     .AddCheck<ProjectQueueHealthCheck>("project-queue", tags: [HealthSetup.Ready]);
 ```
 
-Tagged `ready` checks gate `/health/ready` and surface as a card on the `/admin/health` dashboard (and in the permission-gated `GET /api/health`). `/health/live` stays dependency-free for liveness probes.
+A check tagged `ready` counts for `/health/ready`, and gets a card on `/admin/health`. `/health/live` only says that the app runs, for a host that restarts it when it doesn't.
 
 ---
 
-## 20. Rate-limit or version a slice
+## Rate-limit or version a slice
 
 **Rate limit** — the whole `/api/*` surface already has a generous global sliding window. Add the strict per-IP credential throttle to a group:
 
@@ -685,11 +471,11 @@ app.NewVersionedApi("Projects").MapGroup("/api/projects").HasApiVersion(ApiVersi
 
 ---
 
-## 21. Test a slice
+## Test a slice
 
 Copy the `_Template` test folders (they mirror the slice copy recipe):
 
-**Unit** (`tests/Tests.Unit/Features/_Template/`) — pure validators + mappers. Runs as-is; rename and point at your types:
+**Unit** (`tests/Tests.Unit/Features/_Template/`) — pure validators + mappers. Runs as it is; rename as in the slice:
 
 ```csharp
 [Fact]
@@ -701,7 +487,7 @@ public void Validator_requires_a_name()
 }
 ```
 
-**Integration** (`tests/Tests.Integration/Features/_Template/`) — a `Skip`ped `WebApplicationFactory` endpoint test. Rename `Template` → `Project` and `template` → `project` as in the slice, and **delete the `Skip`**:
+**Integration** (`tests/Tests.Integration/Features/_Template/`) — a `Skip`ped `WebApplicationFactory` endpoint test. Rename as in the slice, and **delete the `Skip`**:
 
 ```csharp
 [Collection(IntegrationCollection.Name)]
@@ -717,24 +503,16 @@ public sealed class ProjectsCrudTests(CustomWebApplicationFactory factory)
 }
 ```
 
-Stack: **xUnit v3 + Shouldly + NSubstitute**. Integration tests share a `CustomWebApplicationFactory` (throwaway temp-file SQLite, header-driven `TestAuthHandler`, seeded once via the production `SalesSeeder`) over a collection fixture. `factory.CreateAuthenticatedClient(permissions: […])` mints exactly the permission claims a scenario needs.
+Stack: **xUnit v3 + Shouldly + NSubstitute**. Integration tests share a `CustomWebApplicationFactory` (a temporary SQLite file, and a `TestAuthHandler` that signs in whoever the test names) over a collection fixture. `factory.CreateAuthenticatedClient(permissions: […])` mints exactly the permission claims a scenario needs.
 
 > The `_Template` integration test is `Skip`ped *by design* — `_Template` is unregistered scaffolding (no route, no table), so the call would 404. It's a copy-source starting point, not a temporary skip.
 
 ---
 
-## 22. Announce a release / add an onboarding step
-
-**Changelog** — prepend an entry to `src/lib/changelog.ts` and bump `CURRENT_VERSION`. The top-bar "What's new" indicator lights an unread dot for everyone until they open the latest release at `/changelog`.
-
-**Onboarding tour** — mark the target element with `data-tour="projects-nav"`, then add a step in `src/lib/onboarding/tour.ts`. Steps whose target isn't visible are dropped automatically, so it's safe to reference conditionally-rendered UI.
-
-**PWA** — no per-feature wiring. The service worker precaches new assets on the next production build automatically (it's off in dev so HMR never fights a cache).
-
-## 23. Model an organisation hierarchy (org-unit tree)
+## Model an organisation: units in a tree
 
 Departments inside faculties inside colleges, regions inside divisions, cost centres, branches: any "units
-inside units" structure whose depth differs from one customer to the next. NetForge doesn't ship one, since
+inside units" structure whose depth differs from one customer to the next. This project has none, since
 most apps never need it, but it is easy to get quietly wrong. Build it this way: one self-referencing,
 tenant-scoped entity whose ancestry is a **materialised path**, and one service that is the only code allowed
 to change it.
@@ -822,9 +600,9 @@ Each rule below, broken, gives a quietly wrong number rather than an exception:
 - Run the tests on your production engine too (`TEST_DATABASE=sqlserver|postgres`): a `Substring` inside
   `ExecuteUpdate` is exactly where providers differ.
 
-## 24. Give the app's tables their own schema
+## Give the app's tables their own schema
 
-*Postgres / SQL Server.* Tables sit in the default schema (`dbo` / `public`), which is what every tool, tutorial
+*On PostgreSQL and SQL Server.* Tables sit in the default schema (`dbo` / `public`), which is what every tool, tutorial
 and hand-written query expects. When a DBA wants the app in a schema of its own (one `GRANT … ON SCHEMA` for a
 reporting login, or a database shared with other systems), it is one line plus a migration:
 
@@ -838,14 +616,14 @@ if (!Database.IsSqlite())
 dotnet ef migrations add MoveToAppSchema   # EnsureSchema + a move per table; data is kept
 ```
 
-- **Raw SQL now needs the prefix** on the server engines (`app.Products`) but must not have it on SQLite. A
+- **Raw SQL now needs the prefix** on the server engines (`app.Projects`) but must not have it on SQLite. A
   statement written against the SQLite dev database passes there and fails in production, so build the name
   from the model, delimited for whichever provider is running:
 
   ```csharp
-  var products = db.Model.FindEntityType(typeof(Product))!;
+  var projects = db.Model.FindEntityType(typeof(Project))!;
   var table = db.GetService<ISqlGenerationHelper>()
-      .DelimitIdentifier(products.GetTableName()!, products.GetSchema()); // [app].[Products] · "app"."Products" · "Products"
+      .DelimitIdentifier(projects.GetTableName()!, projects.GetSchema()); // [app].[Projects] · "app"."Projects" · "Projects"
   ```
 - `HasDefaultSchema` leaves EF's `__EFMigrationsHistory` where it is. That's fine: it's bookkeeping, not app
   data. Moving it too (`.MigrationsHistoryTable("__EFMigrationsHistory", "app")` on the provider in

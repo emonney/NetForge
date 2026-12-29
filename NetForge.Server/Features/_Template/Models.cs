@@ -1,6 +1,6 @@
 namespace NetForge.Server.Features._Template;
 
-// Copy this slice to Features/{Domain}/ and rename Template → {Domain} throughout.
+// Copy this slice to Features/{Domain}/ and rename it: docs/RECIPES.md has the names, in their order.
 // Underscore-prefixed folders are copy-source scaffolding: excluded from feature
 // registration (FeatureRegistration) and from EF model building (AppDbContext).
 

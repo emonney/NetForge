@@ -1,73 +1,28 @@
-# React + TypeScript + Vite
+# NetForge: the React client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 with Vite, Tailwind and shadcn/ui, for the API in `NetForge.Server`.
 
-Currently, two official plugins are available:
+## Run it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+`dotnet run --project NetForge.Server` in the folder above starts the API and this client together. The app is at
+**https://localhost:3000**.
 
-## React Compiler
+To start only the client, run `npm install` once and then `npm run dev` here. The API has to be running too:
+`vite.config.ts` passes `/api` and a few other addresses on to `https://localhost:7000`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Commands
 
-## Expanding the ESLint configuration
+| Command | What it does |
+|---|---|
+| `npm run dev` | The dev server. It updates the page when you save a file |
+| `npm run build` | Checks the types, then makes a production build in `dist/` |
+| `npm run typecheck` | Checks the types only |
+| `npm run lint` | ESLint |
+| `npm run preview` | Serves the production build |
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+`dotnet publish` on the server builds this client and puts it in the published app.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Languages
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Texts are in `src/locales/{language}.json` and used with `t('some.key')`. To add a language, add its file and an entry in
+`src/i18n.config.ts`.

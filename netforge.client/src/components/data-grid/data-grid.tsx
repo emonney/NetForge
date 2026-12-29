@@ -335,7 +335,7 @@ export function DataGrid<T>({
       ) : (
         <>
           {/* Desktop table */}
-          <div className="hidden overflow-hidden rounded-lg border sm:block">
+          <div className="hidden overflow-x-auto rounded-lg border sm:block">
             <table className="w-full text-sm">
               <thead className="bg-muted/40">
                 {table.getHeaderGroups().map((hg) => (
@@ -386,7 +386,8 @@ export function DataGrid<T>({
                     )}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="px-3 py-2.5 align-middle">
+                      // The limit lets a long name truncate: a table's column otherwise grows to hold all of it.
+                      <td key={cell.id} className="max-w-md px-3 py-2.5 align-middle">
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     ))}

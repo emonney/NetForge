@@ -118,9 +118,9 @@ function SettingRow({
           aria-label={label}
         />
       ) : setting.kind === 'choice' ? (
-        <ChoiceSetting setting={setting} canUpdate={canUpdate} saving={saving} onSave={onSave} />
+        <ChoiceSetting setting={setting} label={label} canUpdate={canUpdate} saving={saving} onSave={onSave} />
       ) : (
-        <TextSetting setting={setting} canUpdate={canUpdate} saving={saving} onSave={onSave} />
+        <TextSetting setting={setting} label={label} canUpdate={canUpdate} saving={saving} onSave={onSave} />
       )}
     </div>
   );
@@ -128,11 +128,13 @@ function SettingRow({
 
 function TextSetting({
   setting,
+  label,
   canUpdate,
   saving,
   onSave,
 }: {
   setting: Setting;
+  label: string;
   canUpdate: boolean;
   saving: boolean;
   onSave: (value: SettingValue) => void;
@@ -153,6 +155,7 @@ function TextSetting({
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         disabled={!canUpdate || saving}
+        aria-label={label}
         className="flex-1"
       />
       <Button size="sm" variant="outline" onClick={commit} disabled={!canUpdate || !dirty || saving}>
@@ -165,11 +168,13 @@ function TextSetting({
 
 function ChoiceSetting({
   setting,
+  label,
   canUpdate,
   saving,
   onSave,
 }: {
   setting: Setting;
+  label: string;
   canUpdate: boolean;
   saving: boolean;
   onSave: (value: SettingValue) => void;
@@ -184,7 +189,8 @@ function ChoiceSetting({
         value={current}
         disabled={!canUpdate || saving}
         onChange={(e) => e.target.value !== current && onSave(e.target.value)}
-        className="border-input bg-background ring-offset-background focus-visible:ring-ring h-9 flex-1 rounded-md border px-3 text-sm capitalize focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        aria-label={label}
+        className="border-input bg-background ring-offset-background focus-visible:ring-ring h-9 min-w-0 flex-1 rounded-md border px-3 text-sm capitalize focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       >
         {!hasCurrent && current && <option value={current}>{current}</option>}
         {options.map((o) => (

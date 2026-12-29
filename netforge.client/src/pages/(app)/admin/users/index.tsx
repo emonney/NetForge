@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useNavigate } from 'react-router';
-import { History, KeyRound, Lock, LockOpen, MailCheck, MailPlus, MoreHorizontal, Pencil, ShieldOff, Trash2, UserCog, UserPlus, Users as UsersIcon } from 'lucide-react';
+import { KeyRound, Lock, LockOpen, MailCheck, MailPlus, MoreHorizontal, Pencil, ShieldOff, Trash2, UserCog, UserPlus, Users as UsersIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { usersApi, PERM, type AdminUser } from '@/lib/api/admin';
@@ -31,14 +30,15 @@ export default function UsersPage() {
   const { t } = useTranslation();
   useDocumentTitle(meta.title);
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   const canCreate = usePermission(PERM.usersCreate);
   const canUpdate = usePermission(PERM.usersUpdate);
   const canDelete = usePermission(PERM.usersDelete);
   const canReadRoles = usePermission(PERM.rolesRead);
-  const canAudit = usePermission(PERM.auditRead);
   const showActions = canUpdate || canDelete;
+
+  // Built here because the menu's JSX can't hold the template's conditional.
+  const slots: { activity?: (user: AdminUser) => ReactNode } = {};
 
   const grid = useDataGrid<AdminUser>({
     endpoint: '/users',
@@ -170,14 +170,7 @@ export default function UsersPage() {
                 {t('users.disable2fa')}
               </DropdownMenuItem>
             )}
-            {canAudit && (
-              // "AppUser" is the entity type the audit interceptor records for user rows (the CLR name);
-              // it's the coordinate the /audit/entity view keys on.
-              <DropdownMenuItem onClick={() => navigate(`/audit/entity/AppUser/${user.id}`)}>
-                <History />
-                {t('users.viewActivity')}
-              </DropdownMenuItem>
-            )}
+            {slots.activity?.(user)}
             {canUpdate && (
               <DropdownMenuItem onClick={() => lock.mutate(user)}>
                 {user.lockedOut ? <LockOpen /> : <Lock />}

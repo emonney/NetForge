@@ -22,8 +22,12 @@ namespace NetForge.Server.Features.Comments;
 /// </summary>
 public sealed partial class CommentEndpoints : IFeatureEndpoints
 {
-    [GeneratedRegex(@"@([A-Za-z0-9._-]+)")]
+    // Letters of every alphabet: people are called José and 李娜 too. Both clients highlight by the same rule.
+    [GeneratedRegex(@"@([\p{L}\p{M}\p{N}._-]+)")]
     private static partial Regex MentionPattern();
+
+    [GeneratedRegex(@"[^\p{L}\p{M}\p{N}._-]+")]
+    private static partial Regex NotInAMention();
 
     public void Map(IEndpointRouteBuilder app)
     {
@@ -115,11 +119,11 @@ public sealed partial class CommentEndpoints : IFeatureEndpoints
         var query = MembersOf(db, tenant.TenantId).Where(u => u.Id != me);
         if (!string.IsNullOrWhiteSpace(q))
         {
-            var term = q.Trim();
+            var term = q.Trim().ToLowerInvariant(); // case-insensitive match (lower() both sides)
             query = query.Where(u =>
-                (u.DisplayName != null && u.DisplayName.Contains(term)) ||
-                (u.Email != null && u.Email.Contains(term)) ||
-                (u.UserName != null && u.UserName.Contains(term)));
+                (u.DisplayName != null && u.DisplayName.ToLower().Contains(term)) ||
+                (u.Email != null && u.Email.ToLower().Contains(term)) ||
+                (u.UserName != null && u.UserName.ToLower().Contains(term)));
         }
 
         var matches = await query
@@ -137,19 +141,21 @@ public sealed partial class CommentEndpoints : IFeatureEndpoints
 
     // The single token the composer inserts after "@" (display name without spaces, else email local-part).
     private static string MentionToken(string? displayName, string? email) =>
-        !string.IsNullOrWhiteSpace(displayName)
-            ? new string(displayName.Where(ch => !char.IsWhiteSpace(ch)).ToArray())
-            : email?.Split('@')[0] ?? "user";
+        AsToken(displayName) is { Length: > 0 } name ? name
+        : AsToken(email?.Split('@')[0]) is { Length: > 0 } address ? address
+        : "user";
+
+    private static string AsToken(string? name) => NotInAMention().Replace(name ?? "", "");
 
     // Every token a user could be mentioned by (lower-cased), so resolution tolerates which one was typed.
     private static IEnumerable<string> MentionTokens(string? displayName, string? email, string? userName)
     {
         if (!string.IsNullOrWhiteSpace(displayName))
-            yield return new string(displayName.Where(ch => !char.IsWhiteSpace(ch)).ToArray()).ToLowerInvariant();
+            yield return AsToken(displayName).ToLowerInvariant();
         if (!string.IsNullOrWhiteSpace(email))
-            yield return email.Split('@')[0].ToLowerInvariant();
+            yield return AsToken(email.Split('@')[0]).ToLowerInvariant();
         if (!string.IsNullOrWhiteSpace(userName))
-            yield return userName.ToLowerInvariant();
+            yield return AsToken(userName).ToLowerInvariant();
     }
 
     private static async Task RequireReadableAsync(

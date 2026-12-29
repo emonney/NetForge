@@ -66,7 +66,7 @@ function CommentRow({ comment, onDelete, deleting }: { comment: Comment; onDelet
       <UserAvatar name={comment.authorName} avatarUrl={comment.authorAvatarUrl} className="size-8 shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">{comment.authorName}</span>
+          <span className="min-w-0 text-sm font-medium">{comment.authorName}</span>
           <span className="text-muted-foreground text-xs" title={new Date(comment.createdAt).toLocaleString()}>
             {timeAgo(comment.createdAt)}
           </span>
@@ -89,7 +89,7 @@ function CommentRow({ comment, onDelete, deleting }: { comment: Comment; onDelet
   );
 }
 
-const MENTION_BEFORE_CARET = /@([\w.-]*)$/;
+const MENTION_BEFORE_CARET = /@([\p{L}\p{M}\p{N}._-]*)$/u;
 
 function Composer({
   entityType,
@@ -246,7 +246,7 @@ function Composer({
 
 // Bold @mentions inline so they read as references rather than plain text.
 function renderBody(body: string) {
-  const parts = body.split(/(@[\w.-]+)/g);
+  const parts = body.split(/(@[\p{L}\p{M}\p{N}._-]+)/gu);
   return parts.map((part, i) =>
     part.startsWith('@') ? (
       <span key={i} className="text-primary font-medium">

@@ -8,8 +8,8 @@ import { Brand } from '@/components/brand';
 import { ModeToggle } from '@/components/mode-toggle';
 
 // Custom not-found page (generouted maps 404.tsx to the catch-all route). It renders standalone —
-// outside the app shell — so it carries its own brand mark + theme toggle and centers a designed state
-// (§7.0), rather than the bare unstyled fallback it replaced.
+// outside the app shell — so it carries its own brand mark + theme toggle and centers a designed
+// state.
 export default function NotFound() {
   const { t } = useTranslation();
   const navigate = useNavigate();

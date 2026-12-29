@@ -1,7 +1,7 @@
 namespace NetForge.Server.Platform.Webhooks;
 
 /// <summary>
-/// The one call a slice makes to emit a domain event for outgoing webhooks (§6.15). A handler does
+/// The one call a slice makes to emit a domain event for outgoing webhooks. A handler does
 /// <c>await _eventBus.PublishAsync("user.locked", payload)</c>; the dispatcher fans the event out to
 /// every active subscription in the current tenant that listens for it, persisting a delivery row and
 /// queueing a signed HTTP POST per match. Slices depend only on this contract — the implementation

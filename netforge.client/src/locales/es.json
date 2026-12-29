@@ -11,6 +11,7 @@
     "saveChanges": "Guardar cambios",
     "confirm": "Confirmar",
     "sections": "Secciones",
+    "loadError": "No pudimos cargar esto. Inténtalo de nuevo.",
     "serverError": "Algo salió mal. Inténtalo de nuevo en un momento."
   },
   "actions": {
@@ -225,6 +226,7 @@
     "deleteOrderConfirm": "Eliminar pedido"
   },
   "nav": {
+    "toggle": "Alternar navegación",
     "home": "Inicio",
     "administration": "Administración",
     "tenants": "Inquilinos",
@@ -304,6 +306,7 @@
     "invitations": "Invitaciones",
     "email": "Correo electrónico",
     "role": "Rol",
+    "selectRole": "Selecciona un rol",
     "invite": "Invitar",
     "emailPlaceholder": "persona@ejemplo.com",
     "invitationsLoadError": "No pudimos cargar las invitaciones.",
@@ -430,12 +433,14 @@
     "welcome": "Bienvenido de nuevo",
     "welcomeName": "Bienvenido de nuevo, {{name}}",
     "subtitle": "Este es tu espacio de trabajo de NetForge.",
-    "profileTitle": "Tu perfil",
-    "profileDesc": "Actualiza tus datos, contraseña, verificación en dos pasos y sesiones activas.",
-    "securityTitle": "Seguridad",
-    "securityDesc": "Activa la verificación en dos pasos y revisa dónde has iniciado sesión.",
-    "dashboardTitle": "Tu panel está en camino",
-    "dashboardDesc": "Los widgets personalizables, los gráficos y las acciones rápidas llegarán en una fase posterior. Por ahora, configura tu cuenta."
+    "includedTitle": "Todo está listo",
+    "includedDesc": "Esta pantalla de inicio es un marcador de posición: hazla tuya. Tu plantilla ya incluye:",
+    "itemAuth": "Autenticación: registro, confirmación, restablecimiento y perfil",
+    "itemRbac": "Roles y permisos (RBAC) + interfaz de administración",
+    "itemPlatform": "Ajustes, comprobaciones de estado y límites de tasa",
+    "itemTheming": "Temas, modo oscuro e i18n",
+    "yourAccount": "Tu cuenta",
+    "manageUsers": "Gestionar usuarios"
   },
   "tour": {
     "next": "Siguiente",
@@ -458,27 +463,6 @@
     "accountDesc": "Perfil, preferencias, cerrar sesión, y una opción «Hacer un recorrido» para repetir esto cuando quieras.",
     "doneTitle": "Todo listo",
     "doneDesc": "Explora a tu ritmo. Empieza añadiendo un widget a tu panel o explorando los datos de demostración."
-  },
-  "promo": {
-    "ribbon": {
-      "lead": "Esta demo es la propia plantilla NetForge.",
-      "detail": "Configúrala, descárgala y alójala donde quieras."
-    },
-    "banner": {
-      "title": "Esto es la plantilla NetForge, y es tuya.",
-      "body": "Elige las funciones que quieras y descarga una aplicación ASP.NET Core + React estándar con la base de datos que prefieras; alójala donde quieras.",
-      "aiLead": "¿Prefieres describir tu aplicación?",
-      "aiBody": "La IA de NetForge construye sobre esta misma plantilla, optimizada para el stack, y un desarrollador real te ayuda cuando lo necesites, sin coste adicional."
-    },
-    "cta": {
-      "configure": "Configurar y descargar",
-      "ai": "Crear con IA"
-    },
-    "dismiss": "Ocultar este mensaje",
-    "tour": {
-      "title": "Hazla tuya",
-      "desc": "Todo lo que acabas de recorrer viene en la plantilla NetForge: configúrala, descárgala y tendrás una aplicación ASP.NET Core + React estándar con la base de datos que elijas."
-    }
   },
   "profile": {
     "title": "Configuración de la cuenta",
@@ -598,6 +582,9 @@
     "webhooksDesc": "Envía llamadas HTTP firmadas a servicios externos cuando ocurren eventos en tu espacio de trabajo.",
     "changelogTitle": "Novedades",
     "changelogDesc": "Las últimas mejoras de NetForge. Lanzamos poco y a menudo.",
+    "changelogLatest": "Más reciente",
+    "changelogEmptyTitle": "Aún no hay nada",
+    "changelogEmptyDesc": "Las notas de versión aparecerán aquí a medida que se publiquen nuevas versiones.",
     "categoriesDesc": "Agrupa productos en un árbol navegable. Las subcategorías se anidan bajo una principal.",
     "customersDesc": "Personas que hacen pedidos.",
     "ordersDesc": "Sigue los pedidos a lo largo de su ciclo de vida.",
@@ -1097,6 +1084,8 @@
   "auth": {
     "email": "Correo electrónico",
     "password": "Contraseña",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
     "emailPlaceholder": "tu@empresa.com",
     "passwordPlaceholder": "••••••••",
     "backToSignIn": "Volver a iniciar sesión",
@@ -1206,7 +1195,7 @@
       "invalidDesc": "A este enlace le falta su token. Pide a quien te invitó que envíe una invitación nueva.",
       "goHome": "Ir al inicio",
       "invitedTitle": "Has sido invitado",
-      "invitedDesc": "Inicia sesión para aceptar esta invitación y unirte al inquilino. Usa la cuenta que coincida con el correo invitado.",
+      "invitedDesc": "Inicia sesión con la dirección a la que se envió esta invitación. ¿Aún no tienes cuenta? Crea una con esa dirección y vuelve a abrir el enlace del correo.",
       "signInToAccept": "Iniciar sesión para aceptar",
       "acceptedTitle": "Ya estás dentro",
       "acceptedDesc": "La invitación fue aceptada. Puedes cambiar al inquilino desde el selector de la barra superior.",
@@ -1218,8 +1207,8 @@
     },
     "brand": {
       "tagline": "Crea apps de negocio a velocidad de IA.",
-      "subtitle": "Un starter moderno de ASP.NET Core + React que parece un producto de {{year}} desde el primer arranque: auth, roles, auditoría y una interfaz preciosa, listo para usar.",
-      "feature1": "Seguro por defecto: 2FA, sesiones, totalmente auditado",
+      "subtitle": "Un starter moderno de ASP.NET Core + React que parece un producto de {{year}} desde el primer arranque: auth, roles, configuración y una interfaz preciosa, listo para usar.",
+      "feature1": "Seguro por defecto: permisos, bloqueo de cuentas y límites de tasa",
       "feature2": "Amplía toda una función con un solo prompt",
       "feature3": "Modo oscuro, i18n y RTL desde el primer commit"
     }

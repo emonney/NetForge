@@ -41,8 +41,6 @@ let anchor: number | null = null;
  *
  * So: rare moments can afford motion, frequent ones can't. Page transitions are frequent and stay
  * nearly invisible; this covers the rare ones.
- *
- * The Angular twin is the `IntroMotion` service in `core/util/intro-motion.ts`.
  */
 export function useIntroMotion(key: string): boolean {
   // Claimed in the initializer so it settles on first render and survives re-renders, and so

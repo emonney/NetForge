@@ -11,6 +11,7 @@
     "saveChanges": "保存更改",
     "confirm": "确认",
     "sections": "板块",
+    "loadError": "无法加载此内容，请重试。",
     "serverError": "出了点问题，请稍后重试。"
   },
   "actions": {
@@ -225,6 +226,7 @@
     "deleteOrderConfirm": "删除订单"
   },
   "nav": {
+    "toggle": "切换导航",
     "home": "首页",
     "administration": "管理",
     "tenants": "租户",
@@ -304,6 +306,7 @@
     "invitations": "邀请",
     "email": "邮箱",
     "role": "角色",
+    "selectRole": "选择角色",
     "invite": "邀请",
     "emailPlaceholder": "person@example.com",
     "invitationsLoadError": "无法加载邀请。",
@@ -430,12 +433,14 @@
     "welcome": "欢迎回来",
     "welcomeName": "欢迎回来，{{name}}",
     "subtitle": "这是您的 NetForge 工作区。",
-    "profileTitle": "您的个人资料",
-    "profileDesc": "更新您的信息、密码、两步验证和活动会话。",
-    "securityTitle": "安全",
-    "securityDesc": "开启两步验证并查看您的登录位置。",
-    "dashboardTitle": "您的仪表板即将上线",
-    "dashboardDesc": "可自定义的小部件、图表和快捷操作将在后续阶段推出。目前请先设置您的账户。"
+    "includedTitle": "一切已就绪",
+    "includedDesc": "此主页是占位内容 — 打造属于您的版本。您的起始模板已包含：",
+    "itemAuth": "身份验证 — 注册、确认、重置和个人资料",
+    "itemRbac": "角色和权限（RBAC）+ 管理界面",
+    "itemPlatform": "设置、健康检查和速率限制",
+    "itemTheming": "主题、深色模式和国际化",
+    "yourAccount": "您的账户",
+    "manageUsers": "管理用户"
   },
   "tour": {
     "next": "下一步",
@@ -458,27 +463,6 @@
     "accountDesc": "个人资料、偏好设置、退出登录，以及可随时重新播放本导览的“应用导览”入口。",
     "doneTitle": "一切就绪",
     "doneDesc": "按您的节奏探索。先从向仪表板添加小部件或浏览演示数据开始吧。"
-  },
-  "promo": {
-    "ribbon": {
-      "lead": "这个演示本身就是 NetForge 模板。",
-      "detail": "配置、下载，随处部署。"
-    },
-    "banner": {
-      "title": "这就是 NetForge 模板，而它属于你。",
-      "body": "挑选你需要的功能，下载一个标准的 ASP.NET Core + React 应用，数据库任你选择，随处部署。",
-      "aiLead": "更想直接描述你的应用？",
-      "aiBody": "NetForge AI 基于同一套模板构建，并针对该技术栈做过优化；还有真人开发者随时提供帮助，不另收费。"
-    },
-    "cta": {
-      "configure": "配置并下载",
-      "ai": "用 AI 构建"
-    },
-    "dismiss": "隐藏此消息",
-    "tour": {
-      "title": "把它变成你的",
-      "desc": "你刚刚浏览的一切都包含在 NetForge 模板中——配置、下载，即可得到一个标准的 ASP.NET Core + React 应用，数据库由你选择。"
-    }
   },
   "profile": {
     "title": "账户设置",
@@ -598,6 +582,9 @@
     "webhooksDesc": "当工作区中发生事件时，向外部服务发送签名的 HTTP 回调。",
     "changelogTitle": "新功能",
     "changelogDesc": "NetForge 的最新改进。我们小步快跑、频繁发布。",
+    "changelogLatest": "最新",
+    "changelogEmptyTitle": "暂无内容",
+    "changelogEmptyDesc": "发布新版本时，发行说明将显示在此处。",
     "categoriesDesc": "将产品分组为可浏览的树状结构。子类别嵌套在父类别之下。",
     "customersDesc": "下订单的人。",
     "ordersDesc": "跟踪订单的整个生命周期。",
@@ -1097,6 +1084,8 @@
   "auth": {
     "email": "邮箱",
     "password": "密码",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
     "emailPlaceholder": "you@company.com",
     "passwordPlaceholder": "••••••••",
     "backToSignIn": "返回登录",
@@ -1206,7 +1195,7 @@
       "invalidDesc": "此链接缺少令牌。请让邀请您的人发送新的邀请。",
       "goHome": "返回首页",
       "invitedTitle": "您已被邀请",
-      "invitedDesc": "登录以接受此邀请并加入租户。请使用与被邀请邮箱匹配的账户。",
+      "invitedDesc": "请使用收到此邀请的邮箱地址登录。还没有账户？请用该地址创建一个，然后再次打开邮件中的链接。",
       "signInToAccept": "登录以接受",
       "acceptedTitle": "您已加入",
       "acceptedDesc": "邀请已被接受。您可以从顶部栏的切换器切换到该租户。",
@@ -1218,8 +1207,8 @@
     },
     "brand": {
       "tagline": "以 AI 的速度构建业务应用。",
-      "subtitle": "一个现代的 ASP.NET Core + React 起始模板，首次运行即如同 {{year}} 年的产品——认证、角色、审计和精美界面，开箱即用。",
-      "feature1": "默认安全——双重验证、会话、全面审计",
+      "subtitle": "一个现代的 ASP.NET Core + React 起始模板，首次运行即如同 {{year}} 年的产品——认证、角色、设置和精美界面，开箱即用。",
+      "feature1": "默认安全——权限、账户锁定、速率限制",
       "feature2": "用一个提示即可扩展整个功能",
       "feature3": "从第一次提交起即支持深色模式、i18n 和 RTL"
     }

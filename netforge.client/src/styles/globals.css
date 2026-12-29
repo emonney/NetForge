@@ -135,6 +135,13 @@
     color: var(--foreground);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
+    /* A name longer than the screen breaks instead of widening the page. */
+    overflow-wrap: break-word;
+  }
+
+  /* A grid's column grows to its longest word unless its items may be narrower, and then nothing in it truncates. */
+  .grid > * {
+    min-width: 0;
   }
 }
 

@@ -5,8 +5,8 @@ namespace NetForge.Tests.Unit.Features._Template;
 
 /// <summary>
 /// Copy-source unit tests for a slice's pure logic — the counterpart to <c>Features/_Template</c> on the
-/// server. Copy this folder to <c>Features/{Domain}/</c>, rename <c>Template</c> → <c>{Domain}</c>
-/// throughout, and point the references at your slice's validator + mapper. Like the rest of the
+/// server. Copy this folder to <c>Features/{Domain}/</c> and rename it like the slice (docs/RECIPES.md has the
+/// names, in their order). Like the rest of the
 /// <c>_Template</c> scaffolding, it exercises types that aren't wired into the running app — but because
 /// validators and mappers are pure, these tests really do run and pass as-is.
 /// </summary>

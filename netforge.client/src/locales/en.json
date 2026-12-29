@@ -11,6 +11,7 @@
     "saveChanges": "Save changes",
     "confirm": "Confirm",
     "sections": "Sections",
+    "loadError": "We couldn't load this. Please try again.",
     "serverError": "Something went wrong. Please try again in a moment."
   },
   "actions": {
@@ -225,6 +226,7 @@
     "deleteOrderConfirm": "Delete order"
   },
   "nav": {
+    "toggle": "Toggle navigation",
     "home": "Home",
     "administration": "Administration",
     "tenants": "Tenants",
@@ -304,6 +306,7 @@
     "invitations": "Invitations",
     "email": "Email",
     "role": "Role",
+    "selectRole": "Select a role",
     "invite": "Invite",
     "emailPlaceholder": "person@example.com",
     "invitationsLoadError": "We couldn't load invitations.",
@@ -430,12 +433,14 @@
     "welcome": "Welcome back",
     "welcomeName": "Welcome back, {{name}}",
     "subtitle": "Here's your NetForge workspace.",
-    "profileTitle": "Your profile",
-    "profileDesc": "Update your details, password, two-factor, and active sessions.",
-    "securityTitle": "Security",
-    "securityDesc": "Turn on two-factor authentication and review where you're signed in.",
-    "dashboardTitle": "Your dashboard is coming",
-    "dashboardDesc": "Customizable widgets, charts, and quick actions land in a later phase. For now, set up your account."
+    "includedTitle": "Everything's wired up",
+    "includedDesc": "This home is a placeholder — make it yours. Your starter already includes:",
+    "itemAuth": "Auth — register, confirm, reset & profile",
+    "itemRbac": "Roles & permissions (RBAC) + admin UI",
+    "itemPlatform": "Settings, health checks & rate limiting",
+    "itemTheming": "Theming, dark mode & i18n",
+    "yourAccount": "Your account",
+    "manageUsers": "Manage users"
   },
   "tour": {
     "next": "Next",
@@ -458,27 +463,6 @@
     "accountDesc": "Profile, preferences, sign-out — and a \"Take a tour\" entry to replay this anytime.",
     "doneTitle": "You're all set",
     "doneDesc": "Explore at your own pace. Start by adding a widget to your dashboard or browsing the demo data."
-  },
-  "promo": {
-    "ribbon": {
-      "lead": "This demo is the NetForge starter itself.",
-      "detail": "Configure it, download it, host it anywhere."
-    },
-    "banner": {
-      "title": "This is the NetForge starter — and it's yours to own.",
-      "body": "Pick the features you want and download a standard ASP.NET Core + React app on the database you choose, then host it anywhere.",
-      "aiLead": "Prefer to describe your app instead?",
-      "aiBody": "NetForge AI builds on this very starter, tuned for the stack — and a real developer is there to help whenever you need it, at no extra cost."
-    },
-    "cta": {
-      "configure": "Configure & download",
-      "ai": "Build it with AI"
-    },
-    "dismiss": "Hide this message",
-    "tour": {
-      "title": "Make it yours",
-      "desc": "Everything you just toured ships in the NetForge starter — configure it, download it, and it's a standard ASP.NET Core + React app on the database you pick."
-    }
   },
   "profile": {
     "title": "Account settings",
@@ -598,6 +582,9 @@
     "webhooksDesc": "Send signed HTTP callbacks to external services when events happen in your workspace.",
     "changelogTitle": "What's new",
     "changelogDesc": "The latest improvements to NetForge. We ship small and often.",
+    "changelogLatest": "Latest",
+    "changelogEmptyTitle": "Nothing here yet",
+    "changelogEmptyDesc": "Release notes will appear here as new versions ship.",
     "categoriesDesc": "Group products into a browsable tree. Sub-categories nest under a parent.",
     "customersDesc": "People who place orders.",
     "ordersDesc": "Track orders through their lifecycle.",
@@ -1097,6 +1084,8 @@
   "auth": {
     "email": "Email",
     "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "emailPlaceholder": "you@company.com",
     "passwordPlaceholder": "••••••••",
     "backToSignIn": "Back to sign in",
@@ -1206,7 +1195,7 @@
       "invalidDesc": "This link is missing its token. Ask whoever invited you to send a fresh invitation.",
       "goHome": "Go home",
       "invitedTitle": "You've been invited",
-      "invitedDesc": "Sign in to accept this invitation and join the tenant. Use the account matching the invited email.",
+      "invitedDesc": "Sign in with the address this invitation was sent to. No account yet? Create one with that address, then open the link in the email again.",
       "signInToAccept": "Sign in to accept",
       "acceptedTitle": "You're in",
       "acceptedDesc": "The invitation was accepted. You can switch into the tenant from the switcher in the top bar.",
@@ -1218,8 +1207,8 @@
     },
     "brand": {
       "tagline": "Build line-of-business apps at AI speed.",
-      "subtitle": "A modern ASP.NET Core + React starter that looks like a {{year}} product on first run — auth, roles, audit, and beautiful UI, out of the box.",
-      "feature1": "Secure by default — 2FA, sessions, fully audited",
+      "subtitle": "A modern ASP.NET Core + React starter that looks like a {{year}} product on first run — auth, roles, settings, and beautiful UI, out of the box.",
+      "feature1": "Secure by default — permissions, account lockout, rate limits",
       "feature2": "Extend a whole feature with a single prompt",
       "feature3": "Dark mode, i18n, and RTL from the first commit"
     }

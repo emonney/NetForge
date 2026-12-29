@@ -11,6 +11,7 @@
     "saveChanges": "Enregistrer",
     "confirm": "Confirmer",
     "sections": "Sections",
+    "loadError": "Impossible de charger ce contenu. Veuillez réessayer.",
     "serverError": "Un problème est survenu. Veuillez réessayer dans un instant."
   },
   "actions": {
@@ -225,6 +226,7 @@
     "deleteOrderConfirm": "Supprimer la commande"
   },
   "nav": {
+    "toggle": "Afficher ou masquer la navigation",
     "home": "Accueil",
     "administration": "Administration",
     "tenants": "Locataires",
@@ -304,6 +306,7 @@
     "invitations": "Invitations",
     "email": "E-mail",
     "role": "Rôle",
+    "selectRole": "Sélectionnez un rôle",
     "invite": "Inviter",
     "emailPlaceholder": "personne@exemple.com",
     "invitationsLoadError": "Impossible de charger les invitations.",
@@ -430,12 +433,14 @@
     "welcome": "Bon retour",
     "welcomeName": "Bon retour, {{name}}",
     "subtitle": "Voici votre espace de travail NetForge.",
-    "profileTitle": "Votre profil",
-    "profileDesc": "Mettez à jour vos informations, votre mot de passe, la double authentification et les sessions actives.",
-    "securityTitle": "Sécurité",
-    "securityDesc": "Activez la double authentification et vérifiez où vous êtes connecté.",
-    "dashboardTitle": "Votre tableau de bord arrive",
-    "dashboardDesc": "Les widgets personnalisables, les graphiques et les actions rapides arriveront dans une phase ultérieure. Pour l'instant, configurez votre compte."
+    "includedTitle": "Tout est déjà en place",
+    "includedDesc": "Cet accueil est un espace réservé — personnalisez-le. Votre modèle de départ inclut déjà :",
+    "itemAuth": "Authentification — inscription, confirmation, réinitialisation et profil",
+    "itemRbac": "Rôles et permissions (RBAC) + interface d'administration",
+    "itemPlatform": "Paramètres, vérifications d'état et limitation de débit",
+    "itemTheming": "Thèmes, mode sombre et i18n",
+    "yourAccount": "Votre compte",
+    "manageUsers": "Gérer les utilisateurs"
   },
   "tour": {
     "next": "Suivant",
@@ -458,27 +463,6 @@
     "accountDesc": "Profil, préférences, déconnexion — et une entrée « Faire la visite » pour la rejouer à tout moment.",
     "doneTitle": "Tout est prêt",
     "doneDesc": "Explorez à votre rythme. Commencez par ajouter un widget à votre tableau de bord ou parcourez les données de démo."
-  },
-  "promo": {
-    "ribbon": {
-      "lead": "Cette démo est le starter NetForge lui-même.",
-      "detail": "Configurez-le, téléchargez-le, hébergez-le où vous voulez."
-    },
-    "banner": {
-      "title": "Voici le starter NetForge — et il est à vous.",
-      "body": "Choisissez les fonctionnalités qui vous intéressent et téléchargez une application ASP.NET Core + React standard, avec la base de données de votre choix, à héberger où bon vous semble.",
-      "aiLead": "Vous préférez décrire votre application ?",
-      "aiBody": "L'IA NetForge s'appuie sur ce même starter, optimisée pour la stack — et un vrai développeur vous accompagne dès que vous en avez besoin, sans supplément."
-    },
-    "cta": {
-      "configure": "Configurer et télécharger",
-      "ai": "Créer avec l'IA"
-    },
-    "dismiss": "Masquer ce message",
-    "tour": {
-      "title": "Faites-en le vôtre",
-      "desc": "Tout ce que vous venez de parcourir est fourni avec le starter NetForge : configurez-le, téléchargez-le, et vous obtenez une application ASP.NET Core + React standard, sur la base de données de votre choix."
-    }
   },
   "profile": {
     "title": "Paramètres du compte",
@@ -598,6 +582,9 @@
     "webhooksDesc": "Envoyez des appels HTTP signés à des services externes lorsque des événements se produisent dans votre espace de travail.",
     "changelogTitle": "Nouveautés",
     "changelogDesc": "Les dernières améliorations de NetForge. Nous livrons petit et souvent.",
+    "changelogLatest": "Dernière",
+    "changelogEmptyTitle": "Rien pour l'instant",
+    "changelogEmptyDesc": "Les notes de version apparaîtront ici au fur et à mesure des nouvelles versions.",
     "categoriesDesc": "Regroupez les produits dans une arborescence navigable. Les sous-catégories s'imbriquent sous un parent.",
     "customersDesc": "Les personnes qui passent des commandes.",
     "ordersDesc": "Suivez les commandes tout au long de leur cycle de vie.",
@@ -1097,6 +1084,8 @@
   "auth": {
     "email": "E-mail",
     "password": "Mot de passe",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe",
     "emailPlaceholder": "vous@entreprise.com",
     "passwordPlaceholder": "••••••••",
     "backToSignIn": "Retour à la connexion",
@@ -1206,7 +1195,7 @@
       "invalidDesc": "Il manque son jeton à ce lien. Demandez à la personne qui vous a invité d'envoyer une nouvelle invitation.",
       "goHome": "Accueil",
       "invitedTitle": "Vous avez été invité",
-      "invitedDesc": "Connectez-vous pour accepter cette invitation et rejoindre le locataire. Utilisez le compte correspondant à l'e-mail invité.",
+      "invitedDesc": "Connectez-vous avec l'adresse à laquelle cette invitation a été envoyée. Pas encore de compte ? Créez-en un avec cette adresse, puis rouvrez le lien de l'e-mail.",
       "signInToAccept": "Se connecter pour accepter",
       "acceptedTitle": "Vous êtes dans la place",
       "acceptedDesc": "L'invitation a été acceptée. Vous pouvez basculer vers le locataire depuis le sélecteur de la barre supérieure.",
@@ -1218,8 +1207,8 @@
     },
     "brand": {
       "tagline": "Créez des applications métier à la vitesse de l'IA.",
-      "subtitle": "Un starter moderne ASP.NET Core + React qui ressemble à un produit de {{year}} dès le premier lancement — auth, rôles, audit et une belle interface, clés en main.",
-      "feature1": "Sécurisé par défaut — 2FA, sessions, entièrement audité",
+      "subtitle": "Un starter moderne ASP.NET Core + React qui ressemble à un produit de {{year}} dès le premier lancement — auth, rôles, paramètres et une belle interface, clés en main.",
+      "feature1": "Sécurisé par défaut — autorisations, verrouillage des comptes, limitation de débit",
       "feature2": "Étendez toute une fonctionnalité avec un seul prompt",
       "feature3": "Mode sombre, i18n et RTL dès le premier commit"
     }

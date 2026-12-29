@@ -21,16 +21,14 @@ React SPA, with auth, role-based permissions, an admin console, settings, and th
    (`?price=gte:10&status=in:a,b&sort=name:asc`).
    On the FE use `useDataGrid()` + `<DataGrid>`.
 5. **Cross-cutting concerns = `IEndpointFilter` pipeline** (validation, transaction, performance) —
-   applied per slice, not re-implemented per handler. Auditing is not a filter: the EF audit interceptor
-   records every write automatically (`IAuditExempt` opts an entity out).
+   applied per slice, not re-implemented per handler.
 
 ## Add a feature
 
-1. **BE:** copy `NetForge.Server/Features/_Template` → `Features/{Domain}`, rename `Template` → `{Domain}`, then
+1. **BE:** copy `NetForge.Server/Features/_Template` → `Features/{Domain}`, rename (RECIPES.md has the order), then
    `dotnet ef migrations add Add{Domain} --project NetForge.Server`. It auto-registers, and the next boot applies the
    migration. Forget it and the next boot applies **nothing**: the log says "Database initialization (migrate + seed)
-   failed" and whatever needs the new table fails. (A dev-split project — SQLite only in
-   Development — generates against its server provider: append `-- --Database:Provider sqlserver` or `postgres`.)
+   failed" and whatever needs the new table fails.
 2. **FE:** copy `netforge.client/src/pages/_template` → `src/pages/(app)/{domain}`, edit `meta.ts`, add a typed API
    module under `src/lib/api/{domain}.ts` and the sidebar entry in `src/components/app/nav-config.ts`.
 3. **Permissions:** add constants in `{Domain}/Permissions.cs`, gate endpoints with `.RequirePermission(...)`,
@@ -40,13 +38,13 @@ React SPA, with auth, role-based permissions, an admin console, settings, and th
 
 Reuse the platform you were scaffolded with.
 Extend the existing nav, settings,
-data-grid, auth, and audit instead of building parallel versions. Turn on capabilities like multi-tenancy by
-**marking** an entity (`ITenantScoped`), not by re-implementing them.
+data grid and auth instead of building parallel versions. Switch behaviour on by **marking** an entity
+(`ISoftDeletable`, `ITenantScoped`), not by re-implementing it.
 
 ## Conventions
 
 - **C#:** `PascalCase` types/members, `_camelCase` private fields, records for DTOs, manual mapping (no AutoMapper).
-- **TS:** `camelCase` vars/functions, `PascalCase` components; file names `kebab-case`, components too (`data-grid.tsx`).
+- **TS:** `camelCase` vars/functions, `PascalCase` components; file names `kebab-case`, components too (`data-grid`).
 - **Permissions:** `feature.action` (lowercase, dot-separated; wildcards `feature.*`). One that acts on the
   whole app rather than one tenant's data (accounts, role definitions, app settings) gets `[HostPermission]`:
   with multi-tenancy on it applies only in the default tenant, so a customer tenant's Admin can't reach it.
@@ -77,12 +75,11 @@ focus, Escape/Enter). Build these into the components; if you can't cover all si
 - ❌ Inlining a cache key — use the slice's `*Keys` factory, so a detail key can't drift from the one
   its page reads (a mismatch fails silently).
 - ❌ Letting anything outlive the session. The query cache sits outside the component tree, so sign-in and
-  sign-out both route through one choke point that wipes it (`useStartSession()` / `AuthService`'s
-  `startSession()`) — otherwise the next person to sign in on that tab reads the previous user's data
-  until a hard reload. Likewise, an app-wide singleton (Angular `providedIn: 'root'`) must read a
-  permission through a `computed`, never a field set at construction.
+  sign-out both route through one choke point that wipes it (`useStartSession()`) — otherwise the next
+  person to sign in on that tab reads the previous user's data until a hard reload. Module-level state needs
+  the same care.
 - ❌ Driving a skeleton from `isFetching` — that's for a progress bar over content already on screen.
-  Skeletons come from `isLoading`, wrapped in `useDelayedFlag()` / `delayedFlag()`.
+  Skeletons come from `isLoading`, wrapped in `useDelayedFlag()`.
 - ❌ `localStorage` for auth tokens — cookies handle it.
 - ❌ Editing `Program.cs` to wire a feature — discovery is reflection-based.
 
@@ -93,4 +90,4 @@ Deeper reference, all in this repo:
 - **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** — feature-by-feature guide, plus how to run and configure.
 - **[docs/RECIPES.md](docs/RECIPES.md)** — copy-pasteable how-tos (add a feature, list, setting, job, …).
 - **[docs/CONVENTIONS.md](docs/CONVENTIONS.md)** — the one-screen conventions cheat-sheet.
-- **[The online documentation](https://docs.netforge.ebenmonney.com/)** — the template's full docs, every feature marked Community or Pro.
+- **[The online documentation](https://docs.netforge.ebenmonney.com/)** — the full docs of the template this project was made from.

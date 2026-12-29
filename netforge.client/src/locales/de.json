@@ -11,6 +11,7 @@
     "saveChanges": "Änderungen speichern",
     "confirm": "Bestätigen",
     "sections": "Abschnitte",
+    "loadError": "Der Inhalt konnte nicht geladen werden. Bitte versuche es erneut.",
     "serverError": "Etwas ist schiefgelaufen. Bitte versuche es gleich erneut."
   },
   "actions": {
@@ -225,6 +226,7 @@
     "deleteOrderConfirm": "Bestellung löschen"
   },
   "nav": {
+    "toggle": "Navigation umschalten",
     "home": "Startseite",
     "administration": "Verwaltung",
     "tenants": "Mandanten",
@@ -304,6 +306,7 @@
     "invitations": "Einladungen",
     "email": "E-Mail",
     "role": "Rolle",
+    "selectRole": "Rolle auswählen",
     "invite": "Einladen",
     "emailPlaceholder": "person@beispiel.com",
     "invitationsLoadError": "Einladungen konnten nicht geladen werden.",
@@ -430,12 +433,14 @@
     "welcome": "Willkommen zurück",
     "welcomeName": "Willkommen zurück, {{name}}",
     "subtitle": "Hier ist Ihr NetForge-Arbeitsbereich.",
-    "profileTitle": "Ihr Profil",
-    "profileDesc": "Aktualisieren Sie Ihre Daten, Ihr Passwort, die Zwei-Faktor-Authentifizierung und aktive Sitzungen.",
-    "securityTitle": "Sicherheit",
-    "securityDesc": "Aktivieren Sie die Zwei-Faktor-Authentifizierung und prüfen Sie, wo Sie angemeldet sind.",
-    "dashboardTitle": "Ihr Dashboard kommt bald",
-    "dashboardDesc": "Anpassbare Widgets, Diagramme und Schnellaktionen folgen in einer späteren Phase. Richten Sie zunächst Ihr Konto ein."
+    "includedTitle": "Alles ist eingerichtet",
+    "includedDesc": "Diese Startseite ist ein Platzhalter – gestalten Sie sie nach Ihren Wünschen. Ihr Starter enthält bereits:",
+    "itemAuth": "Anmeldung – Registrierung, Bestätigung, Zurücksetzen und Profil",
+    "itemRbac": "Rollen und Berechtigungen (RBAC) + Admin-Oberfläche",
+    "itemPlatform": "Einstellungen, Health-Checks und Ratenbegrenzung",
+    "itemTheming": "Theming, Dunkelmodus und i18n",
+    "yourAccount": "Ihr Konto",
+    "manageUsers": "Benutzer verwalten"
   },
   "tour": {
     "next": "Weiter",
@@ -458,27 +463,6 @@
     "accountDesc": "Profil, Einstellungen, Abmelden — und ein Eintrag „Tour starten“, um dies jederzeit zu wiederholen.",
     "doneTitle": "Alles bereit",
     "doneDesc": "Erkunde in deinem Tempo. Beginne damit, ein Widget zu deinem Dashboard hinzuzufügen oder die Demodaten zu durchstöbern."
-  },
-  "promo": {
-    "ribbon": {
-      "lead": "Diese Demo ist der NetForge-Starter selbst.",
-      "detail": "Konfigurieren, herunterladen, überall hosten."
-    },
-    "banner": {
-      "title": "Das ist der NetForge-Starter — und er gehört Ihnen.",
-      "body": "Wählen Sie die gewünschten Funktionen und laden Sie eine gewöhnliche ASP.NET Core- und React-Anwendung mit der Datenbank Ihrer Wahl herunter — hosten Sie sie, wo Sie möchten.",
-      "aiLead": "Lieber Ihre App einfach beschreiben?",
-      "aiBody": "Die NetForge-KI baut auf genau diesem Starter auf und ist auf den Stack abgestimmt — und ein echter Entwickler hilft Ihnen, wann immer Sie es brauchen, ohne Aufpreis."
-    },
-    "cta": {
-      "configure": "Konfigurieren & herunterladen",
-      "ai": "Mit KI erstellen"
-    },
-    "dismiss": "Diesen Hinweis ausblenden",
-    "tour": {
-      "title": "Machen Sie ihn zu Ihrem",
-      "desc": "Alles, was Sie gerade gesehen haben, steckt im NetForge-Starter — konfigurieren, herunterladen, fertig: eine gewöhnliche ASP.NET Core- und React-Anwendung mit der Datenbank Ihrer Wahl."
-    }
   },
   "profile": {
     "title": "Kontoeinstellungen",
@@ -598,6 +582,9 @@
     "webhooksDesc": "Sende signierte HTTP-Callbacks an externe Dienste, wenn in deinem Arbeitsbereich Ereignisse auftreten.",
     "changelogTitle": "Neuigkeiten",
     "changelogDesc": "Die neuesten Verbesserungen an NetForge. Wir liefern klein und oft.",
+    "changelogLatest": "Neueste",
+    "changelogEmptyTitle": "Noch nichts vorhanden",
+    "changelogEmptyDesc": "Versionshinweise erscheinen hier, sobald neue Versionen veröffentlicht werden.",
     "categoriesDesc": "Gruppiere Produkte in einem durchsuchbaren Baum. Unterkategorien werden unter einer übergeordneten verschachtelt.",
     "customersDesc": "Personen, die Bestellungen aufgeben.",
     "ordersDesc": "Verfolge Bestellungen über ihren gesamten Lebenszyklus.",
@@ -1097,6 +1084,8 @@
   "auth": {
     "email": "E-Mail",
     "password": "Passwort",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen",
     "emailPlaceholder": "du@firma.com",
     "passwordPlaceholder": "••••••••",
     "backToSignIn": "Zurück zur Anmeldung",
@@ -1206,7 +1195,7 @@
       "invalidDesc": "Diesem Link fehlt sein Token. Bitte die Person, die dich eingeladen hat, eine neue Einladung zu senden.",
       "goHome": "Zur Startseite",
       "invitedTitle": "Du wurdest eingeladen",
-      "invitedDesc": "Melde dich an, um diese Einladung anzunehmen und dem Mandanten beizutreten. Verwende das Konto, das zur eingeladenen E-Mail passt.",
+      "invitedDesc": "Melde dich mit der Adresse an, an die diese Einladung ging. Noch kein Konto? Erstelle eines mit dieser Adresse und öffne dann den Link in der E-Mail noch einmal.",
       "signInToAccept": "Zum Annehmen anmelden",
       "acceptedTitle": "Du bist dabei",
       "acceptedDesc": "Die Einladung wurde angenommen. Du kannst über den Umschalter in der oberen Leiste in den Mandanten wechseln.",
@@ -1218,8 +1207,8 @@
     },
     "brand": {
       "tagline": "Erstelle Business-Apps in KI-Geschwindigkeit.",
-      "subtitle": "Ein moderner ASP.NET-Core-+-React-Starter, der schon beim ersten Start wie ein Produkt von {{year}} aussieht — Auth, Rollen, Audit und eine schöne UI, sofort einsatzbereit.",
-      "feature1": "Sicher von Haus aus — 2FA, Sitzungen, vollständig auditiert",
+      "subtitle": "Ein moderner ASP.NET-Core-+-React-Starter, der schon beim ersten Start wie ein Produkt von {{year}} aussieht — Auth, Rollen, Einstellungen und eine schöne UI, sofort einsatzbereit.",
+      "feature1": "Sicher von Haus aus — Berechtigungen, Kontosperre, Ratenbegrenzung",
       "feature2": "Erweitere eine ganze Funktion mit einem einzigen Prompt",
       "feature3": "Dark Mode, i18n und RTL ab dem ersten Commit"
     }

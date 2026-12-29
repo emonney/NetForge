@@ -15,8 +15,6 @@ export interface DelayedFlagOptions {
  * imperceptible and the flag never flips; past it, `minMs` keeps the skeleton on screen long enough to
  * be legible rather than snapping away mid-fade.
  *
- * The Angular twin is `delayedFlag()` in `core/util/delayed-flag.ts` — keep the two in step.
- *
  * ```ts
  * const showSkeleton = useDelayedFlag(query.isLoading);
  * ```

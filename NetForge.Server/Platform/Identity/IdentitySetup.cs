@@ -38,7 +38,7 @@ public static class IdentitySetup
         services.Replace(ServiceDescriptor.Scoped<IUserClaimsPrincipalFactory<AppUser>, AppUserClaimsPrincipalFactory>());
 
         // Fast revocation: re-check the security stamp every minute, so killing a session or
-        // rotating the stamp invalidates live cookies within a minute (see §6.1).
+        // rotating the stamp invalidates live cookies within a minute.
         services.Configure<SecurityStampValidatorOptions>(o =>
         {
             o.ValidationInterval = TimeSpan.FromMinutes(1);

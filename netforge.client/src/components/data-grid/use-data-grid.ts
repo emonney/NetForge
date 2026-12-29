@@ -61,15 +61,13 @@ export function useDataGrid<T>(options: UseDataGridOptions) {
     !!defaultSort && !!s && s.id === defaultSort.id && s.desc === (defaultSort.desc ?? false);
 
   // --- setters: each rewrites the URL (replace, so we don't spam history) and resets to page 1 ---
-  const update = (mutate: (next: URLSearchParams) => void) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        mutate(next);
-        return next;
-      },
-      { replace: true },
-    );
+  // Starts from the address, not from the last render: a sort and the debounced search can follow each other before
+  // the next render, and the second would undo the first.
+  const update = (mutate: (next: URLSearchParams) => void) => {
+    const next = new URLSearchParams(window.location.search);
+    mutate(next);
+    setParams(next, { replace: true });
+  };
 
   const setPage = (value: number) =>
     update((p) => {

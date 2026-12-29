@@ -138,7 +138,7 @@ public sealed class GrantGuardTests(CustomWebApplicationFactory factory)
         var existing = await CreateRoleAsync(UserPermissions.Delete);
         var vacant = NewName();
         var admin = factory.CreateAuthenticatedClient(permissions: PermissionClaims.All);
-        // The setting holds a name, so it can point at a role that has been renamed or deleted since.
+        // The setting holds a name, so it can point at a role that isn't there: one changed past the role screen.
         var standIn = await CreateRoleAsync();
         await RenameRoleAsync(standIn, vacant);
         (await SetDefaultRoleAsync(admin, vacant)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -157,6 +157,32 @@ public sealed class GrantGuardTests(CustomWebApplicationFactory factory)
         {
             (await SetDefaultRoleAsync(admin, SystemRoles.Member)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         }
+    }
+
+    /// <summary>Otherwise new accounts would get no role from then on, and nobody would be told.</summary>
+    [Fact]
+    public async Task The_default_role_can_be_renamed_and_stays_the_default_and_cant_be_deleted()
+    {
+        var name = await CreateRoleAsync(UserPermissions.Read);
+        var admin = factory.CreateAuthenticatedClient(permissions: PermissionClaims.All);
+        var role = (await admin.GetFromJsonAsync<List<RoleDto>>("/api/roles"))!.Single(r => r.Name == name);
+        (await SetDefaultRoleAsync(admin, name)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        try
+        {
+            var renamed = NewName();
+            (await admin.PutAsJsonAsync($"/api/roles/{role.Id}", new SaveRoleRequest(renamed, [UserPermissions.Read])))
+                .StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await admin.DeleteAsync($"/api/roles/{role.Id}")).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+            var created = await admin.PostAsJsonAsync("/api/users",
+                new CreateUserRequest(NewEmail(), null, null, EmailConfirmed: true, SendInvite: false, CustomWebApplicationFactory.LoginPassword));
+            (await created.Content.ReadFromJsonAsync<UserDto>())!.Roles.ShouldBe([renamed]);
+        }
+        finally
+        {
+            (await SetDefaultRoleAsync(admin, SystemRoles.Member)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+        (await admin.DeleteAsync($"/api/roles/{role.Id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     private static async Task ShouldRefuseAsync(HttpResponseMessage response, string naming)

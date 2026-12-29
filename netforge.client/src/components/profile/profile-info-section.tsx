@@ -61,9 +61,9 @@ export function ProfileInfoSection() {
       <CardContent className="grid gap-6">
         <div className="flex flex-wrap items-center gap-4">
           {slots.avatarBlock}
-          <div className="grid gap-1">
+          <div className="grid min-w-0 gap-1">
             <div className="flex items-center gap-2">
-              <span className="font-medium">{user.email}</span>
+              <span className="min-w-0 font-medium">{user.email}</span>
               {user.emailConfirmed ? (
                 <Badge variant="success">
                   <BadgeCheck />

@@ -22,7 +22,7 @@ export interface FieldProps<TValues extends FieldValues>
 }
 
 /**
- * Form field primitive (§7.2): label + required marker + control + hint + inline validation message,
+ * Form field primitive: label + required marker + control + hint + inline validation message,
  * wired to the RHF form in context — no `control` prop to thread. Renders a text `<Input>` by
  * default; pass a render-child for any other control. Errors come from the resolver and from
  * `useSubmitForm` mapping server `ProblemDetails` onto fields.

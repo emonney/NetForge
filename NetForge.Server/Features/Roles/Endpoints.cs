@@ -1,11 +1,13 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using NetForge.Server.Data;
+using NetForge.Server.Features.Auth;
 using NetForge.Server.Platform.Authorization;
 using NetForge.Server.Platform.Errors;
 using NetForge.Server.Platform.Features;
 using NetForge.Server.Platform.Filters;
 using NetForge.Server.Platform.MultiTenancy;
+using NetForge.Server.Platform.Settings;
 using ValidationException = NetForge.Server.Platform.Errors.ValidationException;
 
 namespace NetForge.Server.Features.Roles;
@@ -65,7 +67,7 @@ public sealed class RoleEndpoints : IFeatureEndpoints
 
     private static async Task<IResult> Update(
         string id, SaveRoleRequest req, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles, GrantGuard grants,
-        ITenantContext tenant, CancellationToken ct)
+        ISettingService settings, ITenantContext tenant, CancellationToken ct)
     {
         var role = await roles.FindByIdAsync(id) ?? throw new NotFoundException("Role", id);
         if (SystemRoles.IsSystem(role.Name!))
@@ -78,21 +80,26 @@ public sealed class RoleEndpoints : IFeatureEndpoints
         {
             // The default role is a setting that holds a name, so taking that name gives the role to every new account.
             if (await grants.IsDefaultRoleAsync(req.Name.Trim(), ct)) grants.EnsureCanGive(req.Permissions);
+            var isDefault = await grants.IsDefaultRoleAsync(role.Name!, ct);
 
             var renamed = await roles.SetRoleNameAsync(role, req.Name.Trim());
             if (renamed.Succeeded) renamed = await roles.UpdateAsync(role);
             if (!renamed.Succeeded) throw RoleErrors(renamed);
+            if (isDefault) await settings.SetAsync(AccountSettings.DefaultRole, role.Name, SettingScope.App, cancellationToken: ct);
         }
 
         await SyncPermissionsAsync(role, req.Permissions, roles);
         return Results.Ok(await ToDtoAsync(role, roles, tenantRoles, grants, tenant));
     }
 
-    private static async Task<IResult> Delete(string id, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles)
+    private static async Task<IResult> Delete(
+        string id, RoleManager<IdentityRole> roles, ITenantRoleService tenantRoles, GrantGuard grants, CancellationToken ct)
     {
         var role = await roles.FindByIdAsync(id) ?? throw new NotFoundException("Role", id);
         if (SystemRoles.IsSystem(role.Name!))
             throw new ForbiddenException($"The '{role.Name}' role is built in and can't be deleted.");
+        if (await grants.IsDefaultRoleAsync(role.Name!, ct))
+            throw new ConflictException($"New accounts get the '{role.Name}' role. Choose another default role under Settings, then delete this one.");
 
         // Drop the role's per-tenant grants first so no TenantUserRole rows are orphaned.
         await tenantRoles.RemoveRoleEverywhereAsync(role.Id);

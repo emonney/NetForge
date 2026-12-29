@@ -49,7 +49,7 @@ public sealed class GlobalExceptionHandler(
     private static ErrorInfo Map(Exception exception) => exception switch
     {
         DomainException d => new(d.Status, d.Code, d.Message, d.Errors),
-        // Optimistic concurrency (§6.22): surface a standard 409 the FE can recover from.
+        // Optimistic concurrency: surface a standard 409 the FE can recover from.
         DbUpdateConcurrencyException => new(StatusCodes.Status409Conflict, "CONCURRENCY_CONFLICT",
             "This record was changed by someone else. Refresh and try again.", null),
         // A body or parameter minimal APIs could not bind (malformed JSON, an enum value it doesn't know, a

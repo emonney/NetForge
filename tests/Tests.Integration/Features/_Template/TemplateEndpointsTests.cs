@@ -8,8 +8,8 @@ namespace NetForge.Tests.Integration.Features._Template;
 
 /// <summary>
 /// Copy-source integration test for a slice's HTTP surface — the counterpart to <c>Features/_Template</c>
-/// on the server. Copy this folder to <c>Features/{Domain}/</c>, rename <c>Template</c> → <c>{Domain}</c> and
-/// <c>template</c> → <c>{domain}</c> as in the slice, then delete the <c>Skip</c>.
+/// on the server. Copy this folder to <c>Features/{Domain}/</c>, rename it like the slice (docs/RECIPES.md has the
+/// names, in their order), then delete the <c>Skip</c>.
 ///
 /// It's skipped here on purpose: the <c>_Template</c> slice is unregistered scaffolding (no mapped route,
 /// no EF table), so the call would 404. Renaming to a real, registered slice makes it pass.

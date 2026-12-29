@@ -79,9 +79,16 @@ The payoff: a prompt like *"add a Projects feature with CRUD, permissions, and a
 
 ## Run it
 
-**Prerequisites:** .NET SDK **10.0**, Node.js **22.12+** (React) or **22.22+** (Angular), and a trusted dev HTTPS cert (`dotnet dev-certs https --trust`, first run only).
+**Prerequisites:** .NET SDK **10.0**, Node.js **22.12+**, and a trusted dev HTTPS cert (`dotnet dev-certs https --trust`, first run only).
 
-By default, development uses a **self-creating SQLite file** — no database to install. You can scaffold for **PostgreSQL** or **SQL Server** instead (recommended for production) at creation time with `--database postgres|sqlserver` (each ships a `docker-compose.yml` so local dev is still one command), or move later: change the `Database:Provider` setting + connection string, then generate migrations for the new database.
+By default, development uses a **self-creating SQLite file** — no database to install. To move to **PostgreSQL** or **SQL Server** later, change the `Database:Provider` setting + connection string, then generate migrations for the new database.
+
+This repository is the React app on SQLite. The free template makes the same app under your own name, with **Angular 22** if you prefer, and for PostgreSQL or SQL Server with a `docker-compose.yml` beside it:
+
+```bash
+dotnet new install NetForge.Templates
+dotnet new netforge -n MyApp --frontend angular --database postgres
+```
 
 ```bash
 dotnet run --project NetForge.Server
@@ -107,7 +114,7 @@ Full setup + a feature-by-feature tour: **[the documentation](https://docs.netfo
 - **App shell** — light/dark **theming** · **i18n + RTL** (6 languages) · a settings system that renders its own UI.
 - **Production-readiness** — rate limiting · health checks (liveness/readiness) · API versioning · Serilog · seeded admin.
 - **SQLite · PostgreSQL · SQL Server** — pick at scaffold time.
-- **The `dotnet new` template machinery + `_Template` slices** — the copy-me pattern, ready for your first feature.
+- **The `_Template` slices** — the copy-me pattern, ready for your first feature.
 
 ---
 
@@ -173,7 +180,7 @@ Everything lives at **[docs.netforge.ebenmonney.com](https://docs.netforge.ebenm
 ## Stack
 
 - **Backend:** .NET 10 · Minimal APIs · EF Core 10 · ASP.NET Identity · FluentValidation · Serilog · Scalar (API docs) · MailKit
-- **Frontend:** React 19 · Vite 8 · TypeScript 6 · Tailwind v4 · shadcn/ui · React Router 7 (file-system routes) · TanStack Query · Zustand · React Hook Form + Zod
+- **Frontend:** React 19 · Vite 8 · TypeScript 6 · Tailwind v4 · shadcn/ui · React Router 7 (file-system routes) · TanStack Query · React Hook Form + Zod
 - **DB:** SQLite (dev default) · PostgreSQL · SQL Server
 - **Tests:** xUnit v3 · Shouldly · NSubstitute · `WebApplicationFactory`
 

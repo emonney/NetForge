@@ -17,7 +17,7 @@ interface UseSubmitFormOptions<TValues extends FieldValues, TInput, TResult> {
 }
 
 /**
- * Standardizes the submit flow (§7.2): clears the banner, runs the mutation, toasts on success, and
+ * Standardizes the submit flow: clears the banner, runs the mutation, toasts on success, and
  * routes a `ProblemDetails` error back onto the form — field messages inline, the rest into the
  * banner. Returns `submit` (an RHF-validated handler) plus `isPending` and `banner` for the UI.
  */

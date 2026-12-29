@@ -8,14 +8,14 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
- * Designed error state (§7.0): plain-language message, a Retry, and the traceId tucked into a
+ * Designed error state: plain-language message, a Retry, and the traceId tucked into a
  * fold-out — never raw JSON. Pass the caught error to pull its traceId automatically.
  */
 export function ErrorState({
   error,
   onRetry,
   retrying = false,
-  message = "We couldn't load this. Please try again.",
+  message,
 }: {
   error?: unknown;
   onRetry: () => void;
@@ -30,7 +30,7 @@ export function ErrorState({
       <div className="bg-destructive/10 text-destructive grid size-11 place-items-center rounded-full">
         <TriangleAlert className="size-5" />
       </div>
-      <p className="text-muted-foreground max-w-sm text-sm">{message}</p>
+      <p className="text-muted-foreground max-w-sm text-sm">{message ?? t('common.loadError')}</p>
       <Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
         <RotateCcw />
         {t('common.retry')}
@@ -46,7 +46,7 @@ export function ErrorState({
 }
 
 /**
- * Designed empty state (§7.0): icon + headline + helper sentence + optional primary action. Never a
+ * Designed empty state: icon + headline + helper sentence + optional primary action. Never a
  * bare "No results found."
  */
 export function EmptyState({
@@ -66,7 +66,7 @@ export function EmptyState({
         <Icon className="size-6" />
       </div>
       <div className="grid gap-1">
-        <p className="font-medium">{title}</p>
+        <h2 className="font-medium">{title}</h2>
         <p className="text-muted-foreground mx-auto max-w-sm text-sm">{description}</p>
       </div>
       {action}
@@ -75,7 +75,7 @@ export function EmptyState({
 }
 
 /**
- * Designed loading state (§7.0): skeletons shaped like the content they replace — never a bare
+ * Designed loading state: skeletons shaped like the content they replace — never a bare
  * spinner. `rows`/`cols` size a list or table placeholder.
  */
 export function LoadingSkeleton({
@@ -142,7 +142,8 @@ export function PageHeader({
 }) {
   return (
     <header className={cn('flex flex-wrap items-end justify-between gap-3', className)}>
-      <div className="min-w-0">
+      {/* A long name breaks anywhere, or it would push the page wider than a phone. */}
+      <div className="min-w-0 wrap-anywhere">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="text-muted-foreground mt-1">{description}</p>}
       </div>

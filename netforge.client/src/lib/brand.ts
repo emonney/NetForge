@@ -1,7 +1,6 @@
 /**
- * The scaffold's starting brand accent colour, chosen at creation time (the configurator picker or
- * `dotnet new netforge --brandColor "#4f46e5"`). The template engine replaces the placeholder below; an
- * un-scaffolded checkout keeps the literal, which isn't a valid colour and so falls back to the default.
+ * The accent colour chosen when the project was created. The template engine replaces the placeholder. Without a
+ * choice, or with a colour that isn't written as `#rrggbb`, the palette in globals.css applies.
  *
  * This is only the *initial* brand — in Pro, an admin overrides it at runtime from /admin/appearance.
  */
